@@ -1,0 +1,1888 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; worker-src blob:; media-src blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>SpotAgain · Visual find &amp; replace</title>
+<meta name="description" content="Find and replace across screenshots. Hide different values beside the same label, review the results and export PNGs. Try it with fictional data.">
+<style>*{box-sizing:border-box}
+:root{font-family:Inter,"Segoe UI",Arial,sans-serif;--bg:#f6f7fa;--line:#dedfe8;--ink:#18192b;--muted:#616479;--violet:#5742db;--tint:#f0edff;color:var(--ink);background:var(--bg);font-size:14px}
+body,h1,p{margin:0}button,select,input{font:inherit;color:inherit}button,input,summary,select{accent-color:var(--violet)}
+[hidden]{display:none!important}
+button{padding:0 14px;min-height:38px;display:inline-flex;align-items:center;justify-content:center;gap:7px;background:white;border:1px solid var(--line);border-radius:9px;cursor:pointer;font-size:13px;font-weight:600;transition:background .13s,box-shadow .13s}
+button:hover:enabled{background:#f1efff;border-color:#c9c3fa;color:#3e2ab6}
+button:active:enabled{transform:translateY(1px)}
+button:disabled{color:#8d8fa2;cursor:default;opacity:.73}
+:focus-visible{outline:3px solid #9285f9;outline-offset:2px}
+i{display:inline-flex;flex-shrink:0}
+.width{margin:auto;width:min(1480px,94%)}
+header{background:#fff;border-bottom:1px solid var(--line)}
+header .width,.bar,.line,.brand,.local,footer,#drop,.vcontrols{display:flex;align-items:center;gap:10px}
+header .width{height:70px}
+.repo,footer a{color:var(--violet);font-weight:600;text-decoration:none}
+.repo{font-size:13px;padding:8px}
+.repo:hover,footer a:hover{text-decoration:underline}
+footer{flex-wrap:wrap}
+@media(max-width:760px){.repo{display:none}}
+.brand{letter-spacing:-1.05px;font-size:23px;font-weight:750;gap:9px}
+.local{border-left:1px solid var(--line);margin-left:9px;padding-left:19px;font-size:12px;gap:5px;color:var(--muted)}
+.grow{flex:1}
+.dark,.primary,.primary:disabled{background:var(--ink);color:white;border-color:transparent}
+.primary,.primary:disabled{background:var(--violet);font-weight:650;min-height:44px;font-size:14px}
+.dark:hover:enabled,.primary:hover:enabled{background:#4933cc;color:white;border-color:transparent;box-shadow:0 2px 8px #4736cc28}
+.primary:disabled{opacity:.55}
+.wide{width:100%}
+.plain,.link{background:none;border:0;padding:5px 8px;min-height:30px;color:var(--muted)}
+.link{color:var(--violet);font-size:12px;padding:1px;min-height:22px;display:inline}
+.link:hover:enabled{text-decoration:underline;background:transparent}
+.intro{margin:32px 0 26px}
+h1{font-size:clamp(25px,2.5vw,37px);letter-spacing:-.047em;font-weight:720;line-height:1.2}
+p{line-height:1.55;color:var(--muted)}
+.intro p{font-size:15px;margin-top:6px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 306px;align-items:start;gap:26px}
+.left{min-width:0}
+.bar{min-height:36px;margin-bottom:12px;gap:7px}
+.bar strong{letter-spacing:-.25px}
+.bar button{font-size:12px}
+.chip{font-size:11px;font-weight:650;line-height:21px;border-radius:6px;padding:0 8px;color:#5740c4;background:#eae5ff}
+#board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px;align-items:start}
+#board[data-cols="2"]{grid-template-columns:repeat(2,minmax(0,1fr))}
+#board[data-cols="1"]{grid-template-columns:minmax(0,1fr)}
+.card{min-width:0;border:1px solid var(--line);border-radius:14px;background:white;box-shadow:0 2px 5px #20203d04;overflow:hidden}
+.frame{position:relative;max-width:100%;margin:auto;user-select:none;touch-action:none}
+.frame canvas{width:100%;display:block;cursor:crosshair;touch-action:none}
+.hit,.drawing{position:absolute;border:2px solid #6143f5;box-shadow:0 0 0 1.3px #fff9;background:#7150ff13;border-radius:4px;padding:0;min-height:0;touch-action:manipulation}
+.hit:hover:enabled{border-color:#ef6243;background:#ef62432b}
+.hit.off{background:none;border:1px dashed #b14b37}
+.drawing{pointer-events:none;border-style:dashed;border-radius:0}
+.cardfoot{border-top:1px solid #e8e9f1;padding:7px 9px 7px 13px;display:flex;gap:7px;align-items:center;font-size:12px;color:var(--muted)}
+.fname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.count{border-radius:20px;white-space:nowrap;color:#5342c5;background:var(--tint);padding:4px 8px;font-size:11px;font-weight:600}
+.cardfoot button{padding:4px;min-width:28px}
+#drop{justify-content:center;min-height:72px;margin-top:18px;border:1px dashed #c9cbd9;border-radius:12px;padding:14px;color:var(--muted);font-size:12px;text-align:center}
+#drop .link{font-size:13px}kbd{border:1px solid #dcdfeb;background:white;border-radius:4px;padding:1px 4px;font-size:11px}
+aside,dialog{background:white;border-radius:16px;border:1px solid var(--line);box-shadow:0 3px 12px #16193a05}
+aside{position:sticky;top:10px}
+.sidepart{padding:19px 20px}
+.sidepart+.sidepart{border-top:1px solid #e7e7f1}
+.sidepart strong{font-size:15px;letter-spacing:-.22px}
+#crop{display:flex;align-items:center;justify-content:center;border-radius:9px;margin:12px 0;background:#f5f5fa;border:1px dashed #dadbe8;min-height:62px;color:var(--muted);font-size:13px}
+#needle{max-height:62px;max-width:95%;height:auto}
+#summary{font-size:17px;letter-spacing:-.4px;font-weight:680;line-height:1.35}
+#tip,aside p{font-size:12px;margin-top:5px}
+#modeRow{margin-top:14px}
+.seg{display:flex;gap:2px;padding:3px;background:#f0f1f6;border-radius:9px;width:100%}
+.seg button{flex:1;font-size:12px;min-height:30px;padding:0 5px;border:1px solid transparent;background:none;color:var(--muted);border-radius:7px}
+.seg [aria-pressed=true]{background:white;color:var(--ink);border-color:#e6e5ef;box-shadow:0 1px 3px #1820410f}
+#styles{margin:12px 0}
+summary{color:var(--muted);cursor:pointer;font-size:12px;font-weight:600;margin-top:14px}
+label{display:flex;align-items:center;font-size:12px;gap:6px;margin-top:10px}
+select{flex:1;min-width:0;padding:5px;border-radius:7px;border:1px solid var(--line);background:white}
+input[type=text],#swap{width:100%;padding:10px 11px;font-size:14px;line-height:1.25;border:1px solid #d6d8e6;border-radius:8px}
+#colors{margin:16px 2px 17px;gap:14px}
+#colors button{border-radius:50%;border:1px solid #0001;min-height:22px;width:22px;padding:0;background:var(--color)}
+#colors [aria-pressed=true]{box-shadow:0 0 0 2px white,0 0 0 4px var(--color)}#colors [title=White][aria-pressed=true]{box-shadow:0 0 0 2px white,0 0 0 4px #9799a3}
+#reviewText,#vtools p{margin-top:11px}
+#scan{margin-top:15px}
+#film{background:white;border:1px solid var(--line);border-radius:12px;overflow:hidden;padding-bottom:10px}
+.vcontrols{padding:12px 16px}
+.vcontrols button{padding:0 8px;min-height:28px;font-size:12px}
+#clock{font-size:12px;font-variant-numeric:tabular-nums}
+#scrub{min-width:40px;flex:1}
+#seekbar{height:7px;background:#eeeef7;position:relative;margin:0 16px;overflow:hidden;border-radius:9px}
+#seekbar span{position:absolute;background:var(--violet);height:100%;min-width:2px}
+#clips{display:flex;gap:6px;flex-wrap:wrap;padding:10px 16px;max-height:190px;overflow:auto}
+#clips button{font-variant-numeric:tabular-nums;font-size:12px}
+footer{font-size:11px;color:var(--muted);margin:30px 0 20px;justify-content:space-between;border-top:1px solid var(--line);padding-top:16px}
+dialog{color:var(--ink);width:min(92vw,490px);padding:20px;max-height:94dvh}
+dialog::backdrop{background:#16192b7d;backdrop-filter:blur(3px)}
+dialog .bar{font-size:17px;margin:0 0 10px}
+dialog p{font-size:14px;margin-bottom:14px}
+dialog .line{justify-content:flex-end;margin-top:12px;flex-wrap:wrap}
+dialog.big{width:min(96vw,1260px)}
+.viewer{overflow:auto;background:#eaebf2;max-height:60dvh;border-radius:9px}
+.viewer canvas{display:block;margin:auto;max-width:100%}
+.viewer .frame{flex-shrink:0}
+#modalTitle{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#toast{position:fixed;bottom:28px;left:50%;transform:translateX(-50%);max-width:95%;padding:13px 20px;font-weight:550;background:var(--ink);color:white;box-shadow:0 3px 18px #24234a2a;border-radius:12px;z-index:20}
+#drag{position:fixed;inset:12px;border:2px dashed var(--violet);color:var(--violet);background:#f0ecffef;border-radius:20px;display:grid;place-items:center;font-weight:700;pointer-events:none;font-size:22px}
+@media(max-width:1150px){.layout{gap:16px;grid-template-columns:minmax(0,1fr) 276px}#board{gap:10px}.sidepart{padding:16px}#board:not([data-cols]){grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:850px){.layout{display:block}.width{width:94%}.local{display:none}aside{position:static;margin-top:18px;display:grid;grid-template-columns:1fr 1fr}.sidepart+.sidepart{border-top:0;border-left:1px solid var(--line)}#board:not([data-cols]){grid-template-columns:repeat(3,minmax(0,1fr))}.intro{margin:22px 0 14px}}
+@media(max-width:650px){.width{width:calc(100% - 28px)}header .width{height:58px;gap:6px}.brand{font-size:18px;gap:5px}.brand svg{height:26px;width:26px}#help span,#pasteHint{display:none}header button{padding:0 9px;font-size:12px;min-height:34px;gap:4px}#help{padding:4px}#export i{display:none}.intro p{font-size:13px}.bar{gap:4px;margin-bottom:8px}.bar button{padding:4px}.bar #reset span{display:none}
+#board:not([data-cols="1"]){display:flex;overflow-x:auto;scroll-snap-type:x mandatory;padding:0 0 6px}.card{scroll-snap-align:start;flex:0 0 min(78vw,280px)}
+aside{display:block;margin-top:8px}.sidepart+.sidepart{border-left:0;border-top:1px solid var(--line)}#drop{margin-top:5px;min-height:46px;padding:6px}#drop i{display:none}#drop .link{font-size:12px}dialog{padding:14px}#clock{font-size:10px}.vcontrols{gap:4px;padding:10px 8px}#colors{gap:18px}#toast{width:max-content}footer{font-size:10px}.frame canvas{touch-action:pan-y}.viewer .frame canvas{touch-action:none}}
+@media(max-width:365px){#open i{display:none}#export{padding:0 6px}.bar strong{font-size:13px}}
+
+#modes{display:flex;gap:20px;margin-top:12px;border-bottom:1px solid var(--line)}
+#modes button{border:0;border-radius:0;min-height:43px;border-bottom:3px solid transparent;color:var(--muted);background:none;font-size:14px;padding:0 3px}
+#modes button[aria-pressed=true]{border-bottom-color:var(--violet);color:var(--violet)}
+.intro{margin:20px 0 18px}
+#labelPanel .sidepart{padding:16px 18px}
+#labelPanel .wide{margin-top:10px}
+#labelPanel p{font-size:12px;line-height:1.47;margin-top:5px}
+#labelPanel .wide+p{margin-top:12px}
+#labelPanel .guide{display:flex;align-items:flex-start;font-size:13px;gap:10px;margin-top:16px}
+.guide>span{background:var(--tint);color:var(--violet);font-size:12px;font-weight:700;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;flex-shrink:0}
+.guide.done>span{background:#daf7eb;color:#116b51}
+.guide.done p{display:none}
+#anchorCrop{display:flex;align-items:center;justify-content:center;background:#f5f6fa;border-radius:8px;margin:9px 0;padding:6px}
+#anchorCrop canvas{max-width:100%;max-height:49px}
+.rulefiles{margin-top:14px}
+.rulefiles button{flex:1;min-height:34px;padding:0 5px}
+#expectLabel{justify-content:space-between}
+#expected{width:66px;padding:5px 8px;border-radius:7px;border:1px solid var(--line)}
+#ruleSummary{font-weight:680;font-size:16px;letter-spacing:-.4px}
+.rulebox{position:absolute;pointer-events:none}
+.rulebox.anchor{outline:2px solid var(--violet);border-radius:3px;background:#5c46e911}
+.rulebox.covered{background:#191c29}
+.rulebox.outlined,.hit.resized:not(.off){outline:2px solid #d27b00;border:0;border-radius:3px;background:#efae201a}
+.hit.resized:not(.off):hover{outline-color:#bd473a}
+.card.problem{border-color:#e39c36}
+.rulefoot{font-size:12px;font-weight:550;padding:7px 12px;display:flex;justify-content:space-between;align-items:center;gap:12px;background:#f4f5fa;color:#514a73}
+.problem .rulefoot{background:#fff1d9;color:#894000}
+#labelPanel .sidepart:last-child{padding-bottom:20px}
+.savedAnchor{display:block;max-width:100%;max-height:160px;margin:12px auto 20px;outline:2px solid var(--violet)}
+.contact{max-height:56dvh;overflow:auto}
+.pair{display:grid;grid-template-columns:minmax(88px,1fr) minmax(0,3fr) minmax(0,3fr) 52px;gap:9px;align-items:center;margin:4px 0;padding:8px;background:var(--bg);border-radius:10px}
+.pair span{font-size:12px;word-break:break-word;color:var(--muted)}
+.pair canvas{max-width:100%;margin:auto}
+#labelPanel:not([hidden]){grid-column:1/-1}
+@media(max-width:850px) and (min-width:651px){#labelPanel{display:grid;grid-template-columns:1fr 1fr}}
+@media(max-width:650px){
+  .intro{margin:14px 0}
+  #modes{margin-top:3px}
+  #modes button{font-size:13px}
+  .pair{grid-template-columns:1fr 1fr}
+  .pair span,.pair button{grid-column:span 2}
+  #labelPanel .sidepart+.sidepart{padding-top:8px}
+}
+
+.sizeSource{display:flex;align-items:center;gap:16px;margin-bottom:10px}
+.sizeSource canvas{min-width:0;max-height:58px;max-width:64%}
+.sizeList{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(245px,100%),1fr));max-height:47dvh;gap:10px;overflow:auto}
+.sizeList label{display:grid;grid-template-columns:22px 1fr;gap:8px;padding:12px;border:1px solid #d7d3ee;background:#f8f7ff;border-radius:10px;margin:0;cursor:pointer}
+.sizeList canvas{display:block;grid-column:1/-1;max-width:100%;max-height:74px;margin:auto}
+.sizeList label:has(input:not(:checked)){background:#eeeef4;opacity:.6}
+.sizeList span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pageCount{font-size:12px;color:var(--muted)}
+</style>
+</head><body>
+<header><div class="width">
+<div class="brand"><svg width="33" height="33" viewBox="0 0 36 36" fill="none" aria-hidden="true"><rect width="36" height="36" fill="#5843e6" rx="10"/><path d="M8 15V9Q8 8 9 8H15M21 8H27Q28 8 28 9V15M8 21V27Q8 28 9 28H15M21 28H27Q28 28 28 27V21" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><circle cx="18" cy="18" r="5" fill="#dfff92"/></svg>SpotAgain</div>
+<span class="local"><i data-i="lock"></i> On this device</span>
+<div class="grow"></div>
+<a class="repo" target="_blank" rel="noopener noreferrer" href="https://github.com/SmartTradehubSolutions/SpotAgain">GitHub ↗</a>
+<button id="help" class="plain"><i data-i="help"></i><span>How to use</span></button>
+<button id="open"><i data-i="plus"></i>Open files</button>
+<button id="export" class="dark"><i data-i="save"></i><span id="exportLabel">Export</span></button>
+</div></header>
+<input type="file" id="files" accept="image/png,image/jpeg,image/webp,video/*" multiple hidden>
+<input type="file" id="replacement" accept="image/png,image/jpeg,image/webp" hidden>
+<main class="width">
+<nav id="modes" aria-label="Screenshot tool">
+<button id="copiesMode" aria-pressed="true">Find &amp; replace</button>
+<button id="labelMode" aria-pressed="false">Hide by label</button>
+</nav>
+<section class="intro"><h1 id="headline">Find &amp; replace for screenshots</h1>
+<p id="subline">Draw around a name, avatar or logo once. Find copies across your images, even when they move.</p>
+</section>
+<div class="layout">
+<div class="left">
+<div class="bar">
+<strong id="total"></strong><span class="chip" id="sample">Sample</span>
+<div class="grow"></div>
+<button id="undo" class="plain" disabled><i data-i="undo"></i>Undo</button>
+<button id="reset" class="plain" title="Return to the sample screenshots"><i data-i="reset"></i><span>Reset</span></button>
+</div>
+<div id="board"></div>
+<section id="film" hidden>
+<div id="vstage"></div><div class="vcontrols"><button id="back" title="Back one second">−1s</button><input type="range" step=".01" value="0" id="scrub" aria-label="Video position"><button id="next" title="Forward one second">+1s</button><output id="clock"></output></div>
+<div id="seekbar"></div><div id="clips"></div>
+</section>
+<div id="drop"><i data-i="file"></i><span><button id="add" class="link">Drop or add screenshots</button> <span id="pasteHint">· Paste with <kbd id="pasteKey">Ctrl V</kbd></span> · <button class="link" id="movie">Find timestamps in a video</button></span></div>
+</div>
+<aside>
+<div class="sidepart" id="findPanel">
+<div class="line"><strong>Find</strong><div class="grow"></div><button class="link" id="clear">Clear selection</button></div>
+<div id="crop"><canvas id="needle"></canvas><span id="prompt">Drag a box on any screenshot</span></div>
+<div id="summary" aria-live="polite"></div>
+<p id="tip"></p>
+<button class="link" id="checkMore" hidden>Check for missed matches</button>
+<div class="line" id="modeRow">
+<div class="seg"><button id="many" aria-pressed="true">Find copies</button><button id="single" aria-pressed="false">This box only</button></div></div>
+<details id="tuning">
+<summary>Search options</summary>
+<label>Match <select id="threshold"><option value="0.97">Strict</option><option value="0.88" selected>Balanced</option><option value="0.73">Loose</option></select></label>
+<label><input type="checkbox" id="scales" checked> <span id="sizeOption">Look for resized copies</span></label>
+</details>
+</div>
+<div class="sidepart" id="tools">
+<strong>Replace with</strong>
+<div id="styles" class="seg"><button data-style="ink" aria-pressed="false">Cover</button><button data-style="label" aria-pressed="true">Label</button><button data-style="image" aria-pressed="false">Image</button></div>
+<input type="text" aria-label="Replacement text" id="label" value="Guest 01" maxlength="70" dir="auto" placeholder="Enter a label">
+<button id="swap" hidden>Choose replacement image</button>
+<div id="colors" class="line"></div>
+<button class="primary wide" id="apply" disabled>Replace matches</button>
+<p id="reviewText">Check each image before sharing. Changes in font, zoom or cropping can hide a match.</p>
+</div>
+<div id="labelPanel" hidden>
+  <div class="sidepart">
+    <div class="line"><strong>Label rule</strong><div class="grow"></div><button id="newRule" class="link">Draw new</button></div>
+    <div class="guide" id="anchorGuide">
+      <span>1</span><div><b>Select a public label</b><p>Draw around a fixed title, such as Account ID. Leave out the value.</p></div>
+    </div>
+    <div id="anchorCrop" hidden><canvas id="anchorPatch"></canvas></div>
+    <div class="guide" id="valueGuide">
+      <span>2</span><div><b>Select the area to hide</b><p>On the same screenshot, allow room for longer values.</p></div>
+    </div>
+    <label id="expectLabel" hidden>Labels per image <input id="expected" type="number" min="1" max="50" step="1" value="1" aria-label="Expected labels per image"></label>
+    <div class="line rulefiles"><button id="importRule">Load rule</button><button id="saveRule">Save rule</button></div>
+    <input type="file" id="ruleFile" accept=".json,application/json" hidden>
+  </div>
+  <div class="sidepart">
+    <div id="ruleSummary" role="status"></div>
+    <p id="ruleHint"></p>
+    <button id="reveal" class="wide">Show original values</button>
+    <button id="approve" class="wide primary">Review covers</button>
+    <button id="another" class="wide" hidden>Try another sample batch</button>
+    <button id="rerun" class="wide" hidden>Run on new files</button>
+    <p>Check each result. A longer value or a change in spacing can leave text visible.</p>
+  </div>
+</div>
+<div id="vtools" class="sidepart" hidden>
+<strong>Search the recording</strong><label>Sample every <select id="every"><option value=".25">0.25s</option><option value=".5">0.5s</option><option value="1" selected>1s</option><option value="2">2s</option><option value="5">5s</option><option value="10">10s</option><option value="30">30s</option></select></label>
+<button class="primary wide" id="scan" disabled>Find timestamps</button>
+<p>Up to 25 matches per sampled frame. Short appearances can be missed. Export saves timestamps as CSV.</p></div>
+</aside></div>
+<footer><span>SpotAgain &nbsp;·&nbsp; v0.2.1</span><a target="_blank" rel="noopener noreferrer" href="https://github.com/SmartTradehubSolutions/SpotAgain/issues/new?template=feedback.md">Give feedback on GitHub ↗</a><span>No uploads, accounts or tracking</span></footer>
+</main>
+<dialog id="modal"><div class="bar"><strong id="modalTitle"></strong><div class="grow"></div><button id="close" class="plain" aria-label="Close"><i data-i="x"></i></button></div><div id="body"></div></dialog>
+<div id="toast" role="status" hidden></div>
+<div id="drag" hidden>Drop screenshots or one recording</div>
+<noscript>Enable JavaScript to run the editor locally.</noscript>
+<script>'use strict';
+// Keep this function self-contained. The browser runs a copy in a Web Worker.
+function makeMatcher(patch) {
+  'use strict';
+
+  function checkImage(image) {
+    if (!image || !Number.isSafeInteger(image.width) || !Number.isSafeInteger(image.height) ||
+        image.width < 1 || image.height < 1 || image.data?.length !== image.width * image.height * 4) {
+      throw new Error('Expected a rectangle of RGBA pixels.');
+    }
+  }
+
+  checkImage(patch);
+  if (patch.width < 4 || patch.height < 4) {
+    throw new Error('Select a larger detail, at least 4 pixels wide and 4 pixels tall.');
+  }
+
+  // Bilinear resampling, aligned to pixel centres. Nearest-neighbour colour is
+  // kept as a second option for hard edges on scaled screenshots.
+  function prepare(w, h) {
+    const {width: sw, height: sh, data: src} = patch;
+    const scaled = sw !== w || sh !== h;
+    const rgb = new Uint8ClampedArray(w * h * 4);
+    const hard = scaled ? new Uint8ClampedArray(rgb.length) : null;
+    let r = 0, g = 0, b = 0, total = 0;
+    const rim = Math.min(3, Math.floor(Math.min(w, h) / 5));
+    for (let y = 0; y < h; y++) {
+      const sy = Math.max(0, (y + 0.5) * sh / h - 0.5);
+      const y0 = Math.floor(sy), y1 = Math.min(y0 + 1, sh - 1), dy = sy - y0;
+      for (let x = 0; x < w; x++) {
+        const sx = Math.max(0, (x + 0.5) * sw / w - 0.5);
+        const x0 = Math.floor(sx), x1 = Math.min(x0 + 1, sw - 1), dx = sx - x0;
+        const pos = (y * w + x) * 4;
+        const a = (y0 * sw + x0) * 4, c = (y1 * sw + x0) * 4, step = (x1 - x0) * 4;
+        for (let k = 0; k < 3; k++) {
+          rgb[pos+k] = (src[a+k] * (1-dx) + src[a+step+k] * dx) * (1-dy)
+                     + (src[c+k] * (1-dx) + src[c+step+k] * dx) * dy;
+          if (hard) hard[pos+k] = src[(Math.round(sy) * sw + Math.round(sx)) * 4 + k];
+        }
+        // A manual drag can include padding from a neighbouring label.
+        const weight = Math.min(x, y, w-x-1, h-y-1) < rim ? 1 : 8;
+        rgb[pos+3] = weight;
+        total += weight;
+        r += rgb[pos] * weight;
+        g += rgb[pos+1] * weight;
+        b += rgb[pos+2] * weight;
+      }
+    }
+    r /= total; g /= total; b /= total;
+
+    // Choose one distinctive pixel in each cell. Start the fast scan with
+    // opposite colours so even a mostly blank template rejects flat regions.
+    const gx = Math.min(8, w), gy = Math.min(6, h);
+    const cells = new Array(gx * gy);
+    let variance = 0, first = 0, best = -1;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = (y * w + x) * 4;
+        const delta = (rgb[i]-r)**2 + (rgb[i+1]-g)**2 + (rgb[i+2]-b)**2;
+        variance += delta * rgb[i+3];
+        const key = Math.floor(y * gy / h) * gx + Math.floor(x * gx / w);
+        const rank = (delta + 1) * rgb[i+3];
+        if (!cells[key] || cells[key].rank < rank) cells[key] = {x, y, i, rank};
+        if (rank > best) { first = i; best = rank; }
+      }
+    }
+    best = -1;
+    let second = 0, channel = 0;
+    for (let i = 0; i < rgb.length; i += 4) {
+      for (let k = 0; k < 3; k++) {
+        const rank = Math.abs(rgb[first+k] - rgb[i+k]) * rgb[i+3];
+        if (rank > best) { second = i; channel = k; best = rank; }
+      }
+    }
+    const contrast = Math.sqrt(variance / (3 * total));
+    return {w, h, rgb, hard, total, contrast, cells, first: first + channel, second: second + channel};
+  }
+
+  const original = prepare(patch.width, patch.height);
+  if (original.contrast < 3) {
+    throw new Error('This selection is nearly a solid colour. Include a distinct shape or some text.');
+  }
+  const cache = new Map();
+
+  function suppress(matches, limit) {
+    // Prefer a regular match if an adaptive proposal covers the same area.
+    const byScore = (a,b) => b.score - a.score || a.y - b.y || a.x - b.x;
+    matches.sort((a,b) => Number(!!a.adaptive)-Number(!!b.adaptive) || byScore(a,b));
+    const kept = [];
+    for (const a of matches) {
+      const duplicate = kept.some(b => {
+        const width = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+        const height = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+        return width > 0 && height > 0 && 2 * width * height >= Math.min(a.w * a.h, b.w * b.h);
+      });
+      if (!duplicate) kept.push(a);
+      if (kept.length === limit) break;
+    }
+    return kept.sort(byScore);
+  }
+
+  // Score = 1 - weighted RGB error / contrast budget. Include brightness
+  // separately, since JPEG often changes colour more than brightness.
+  function scan(image, template, threshold, limit, matches) {
+    const {w, h, rgb, hard, total, contrast, cells, first, second} = template;
+    const {width, height, data} = image;
+    const stride = width * 4;
+    const offset = i => i + Math.floor(i / (4*w)) * (stride - 4*w);
+    const fi = offset(first), si = offset(second);
+    const difference = rgb[first] - rgb[second];
+    const range = Math.abs(difference);
+    const slack = Math.min(160, (hard ? 32 : 16) + range * (0.10 + 1.5 * (1 - threshold)));
+    const offsets = cells.map(p => p.y * stride + p.x * 4);
+    const allowedMisses = Math.floor(cells.length * (0.05 + 1.5 * (1 - threshold)));
+    // A resized region can start half a pixel away from the sampled grid.
+    // Budget a little more error for that additional interpolation.
+    const normalizer = ((30 + contrast * 1.65) * (hard ? 1.2 : 1)) ** 2 * total * 18;
+    const maxError = normalizer * (1 - threshold) ** 2;
+    for (let y = 0; y <= height - h; y++) {
+      next: for (let x = 0; x <= width - w; x++) {
+        const base = y * stride + x * 4;
+        const delta = data[base + fi] - data[base + si];
+        if (delta * difference < range * range * 0.18) continue;
+        if (Math.abs(data[base + fi] - rgb[first]) > slack ||
+            Math.abs(data[base + si] - rgb[second]) > slack) continue;
+        let misses = 0;
+        for (let j = 0; j < offsets.length; j++) {
+          const a = base + offsets[j], b = cells[j].i;
+          if (Math.abs(data[a]-rgb[b]) + Math.abs(data[a+1]-rgb[b+1]) +
+              Math.abs(data[a+2]-rgb[b+2]) > 2.5 * slack && ++misses > allowedMisses) continue next;
+        }
+
+        let error = 0, k = 0;
+        for (let row = 0; row < h; row++) {
+          let i = base + row * stride;
+          for (let col = 0; col < w; col++, k += 4, i += 4) {
+            const r = data[i]-rgb[k], g = data[i+1]-rgb[k+1], b = data[i+2]-rgb[k+2];
+            let d = 3 * (r*r + g*g + b*b) + (r+g+b)**2;
+            if (hard && d) {
+              const u = data[i]-hard[k], v = data[i+1]-hard[k+1], t = data[i+2]-hard[k+2];
+              d = Math.min(d, 3 * (u*u + v*v + t*t) + (u+v+t)**2);
+            }
+            // A changed letter in a long label can otherwise vanish in the
+            // average. Give strong disagreements a steeper penalty while
+            // tolerating low-level noise from recompression.
+            const excess = Math.max(0, d - 18 * 50 * 50);
+            error += d * (1 + excess / (18 * 120 * 120)) * rgb[k+3];
+          }
+          if (error > maxError) continue next;
+        }
+        const score = Math.max(0, 1 - Math.sqrt(error / normalizer));
+        matches.push({x, y, w, h, score});
+        if (matches.length >= Math.max(256, limit * 4)) {
+          matches = suppress(matches, limit * 2);
+          if (matches.length >= limit && matches[limit-1].score === 1) return matches;
+        }
+      }
+    }
+    return matches;
+  }
+
+
+  // Estimate the background from the most frequent quantized colour on the
+  // perimeter. A foreground mask then separates printed strokes from padding,
+  // even if a screenshot resampler changed the contrast of antialiased edges.
+  let adaptive;
+  function adaptiveModel() {
+    const {width: w, height: h, data} = patch;
+    if (w * h > 350000 || Math.min(w, h) < 5) return null;
+    let best = [0,0,0,0];
+    const bins = new Map();
+    for (let y=0; y<h; y++) {
+      for (let x=0; x<w; x++) {
+        const i = (y*w+x)*4;
+        const id = ((data[i]>>4)<<8) | ((data[i+1]>>4)<<4) | (data[i+2]>>4);
+        const bin = bins.get(id) || [0,0,0,0];
+        const weight = (x===0 || y===0 || x===w-1 || y===h-1) ? 10 : 1;
+        for (let k=0; k<3; k++) bin[k] += weight*data[i+k];
+        bin[3] += weight;
+        bins.set(id,bin);
+        if (bin[3] > best[3]) best = bin;
+      }
+    }
+    let bg = best.slice(0,3).map(v => v/best[3]);
+    // If three corners agree, prefer them to the dominant colour. This
+    // separates rounded buttons and avatars even in a very tight crop.
+    const corners=[0,(w-1)*4,w*(h-1)*4,(w*h-1)*4];
+    for (const i of corners) {
+      const near=corners.filter(j=>Math.max(Math.abs(data[i]-data[j]),
+        Math.abs(data[i+1]-data[j+1]),Math.abs(data[i+2]-data[j+2]))<18);
+      if(near.length>=3){
+        bg=[0,1,2].map(k=>near.reduce((v,j)=>v+data[j+k],0)/near.length);
+        break;
+      }
+    }
+    const histogram = new Uint32Array(256);
+    function distance(d,i) {
+      return Math.max(Math.abs(d[i]-bg[0]), Math.abs(d[i+1]-bg[1]), Math.abs(d[i+2]-bg[2]));
+    }
+    for (let i=0; i<data.length; i+=4) histogram[Math.round(distance(data,i))]++;
+    let contrast = 255, n = 0;
+    while (contrast>0 && (n+=histogram[contrast]) < w*h*.03) contrast--;
+    if (contrast < 40) return null;
+    const cut = Math.max(25, contrast*.28);
+    let x0=w, y0=h, x1=0, y1=0, count=0;
+    for (let y=0; y<h; y++) {
+      for (let x=0; x<w; x++) {
+        if (distance(data,(y*w+x)*4) < cut) continue;
+        x0=Math.min(x0,x); y0=Math.min(y0,y);
+        x1=Math.max(x1,x+1); y1=Math.max(y1,y+1); count++;
+      }
+    }
+    const dw=x1-x0, dh=y1-y0;
+    if (dw<6 || dh<4 || count<15 || count>w*h*.98) return null;
+    const nx = Math.min(dw,112), ny = Math.min(dh,42), length=nx*ny*3;
+    // Resample to a common signature and blur over one output pixel. This
+    // makes a stem that moved half a pixel much less costly than a new glyph.
+    const tmp=new Float32Array(length);
+    function signature(im, x0,y0, dx,dy, out) {
+      const raw=im.data,stride=im.width*4;
+      for (let y=0, j=0; y<ny; y++) {
+        const v=Math.min(dy-1,Math.max(0,(y+.5)*dy/ny-.5));
+        const row=Math.floor(v), ay=v-row, off=row<dy-1?stride:0;
+        for (let x=0; x<nx; x++) {
+          const u=Math.min(dx-1,Math.max(0,(x+.5)*dx/nx-.5));
+          const col=Math.floor(u), ax=u-col, step=col<dx-1?4:0;
+          const pos=(y0+row)*stride+(x0+col)*4;
+          for(let k=0; k<3; k++) {
+            const p=pos+k;
+            tmp[j++]=(raw[p]*(1-ax)+raw[p+step]*ax)*(1-ay)
+                     +(raw[p+off]*(1-ax)+raw[p+off+step]*ax)*ay-bg[k];
+          }
+        }
+      }
+      const s=nx*3;
+      for (let i=0;i<length;i++) {
+        const a=i%s;
+        out[i]=tmp[i]*.5+(a>=3?tmp[i-3]:0)*.25+(a<s-3?tmp[i+3]:0)*.25;
+      }
+      for (let i=0;i<length;i++) {
+        tmp[i]=out[i]*.5+(i>=s?out[i-s]:0)*.25+(i<length-s?out[i+s]:0)*.25;
+      }
+      out.set(tmp);
+    }
+    const ref=new Float32Array(length), cand=new Float32Array(length);
+    signature(patch,x0,y0,dw,dh,ref);
+    let power=0;
+    for(let i=0;i<length;i++)power+=ref[i]**2;
+    function score(im,x,y,a,b) {
+      signature(im,x,y,a,b,cand);
+      let energy=0,dot=0;
+      for(let i=0;i<length;i++) {
+        dot+=ref[i]*cand[i];energy+=cand[i]*cand[i];
+      }
+      if(energy<power*.18 || energy>power*4 || dot<=0) return 0;
+      const co=Math.min(1,dot/Math.sqrt(power*energy));
+      if(co<.72) return 0;
+      const scale=Math.sqrt(power/energy);
+
+      // Recompression or rerendering can shift most glyphs a fraction of a
+      // pixel. Count the strongest local disagreement as well as average
+      // error so a single changed letter does not vanish in the average.
+      let peak=0, chroma=0;
+      for(let i=0;i<length;i+=3) {
+        const u=ref[i]-cand[i]*scale, v=ref[i+1]-cand[i+1]*scale, z=ref[i+2]-cand[i+2]*scale;
+        peak=Math.max(peak,u*u+v*v+z*z);
+        chroma+=(u-v)**2+(v-z)**2+(u-z)**2;
+      }
+      const strength=Math.sqrt(peak/3)/contrast;
+      const outlier=Math.max(0,strength-.3*Math.sqrt(1-co));
+      // A coloured badge can share an identical silhouette with another.
+      // Compare colour channels separately so shared shape cannot dominate.
+      // On filled badges, a whole palette can be shifted without much
+      // change in cosine similarity. Keep an absolute colour check too.
+      const fillLoss=count>dw*dh*.55 ? 11*(power+energy-2*dot)/(length*255*255) : 0;
+      const loss=Math.max(1-co,outlier*outlier*.91,1.1*chroma/power,fillLoss)
+                 +Math.max(0,Math.abs(Math.log(scale))-.35)*.35;
+      return 1-loss;
+    }
+
+    return function findComponents(im,threshold,matches) {
+      const {width: W,height: H,data: pixels}=im;
+      const mask = new Uint8Array(W*H);
+      for(let i=0;i<mask.length;i++) mask[i]=distance(pixels,i*4)>=cut?1:0;
+      // Collect connected runs of ink. Ignore isolated speckles and components
+      // too large to belong to a word. Cap state on photos or noisy input.
+      const parts=[], stack=[];
+      for(let i=0;i<mask.length;i++){
+        if(!mask[i])continue;
+        stack.push(i);
+        let l=W,t=H,r=0,d=0,num=0;
+        while(stack.length){
+          const p=stack.pop();
+          if(!mask[p])continue;
+          const y=Math.floor(p/W), start=y*W, end=start+W;
+          let left=p,right=p+1;
+          while(left>start && mask[left-1])left--;
+          while(right<end && mask[right])right++;
+          mask.fill(0,left,right);
+          l=Math.min(left-start,l);t=Math.min(y,t);r=Math.max(right-start,r);
+          d=Math.max(y+1,d);num+=right-left;
+          // Queue one seed per adjacent run, including touching diagonals.
+          for(let off=-W;off<=W;off+=2*W){
+            if(p+off<0 || p+off>=mask.length)continue;
+            let active=false;
+            const stop=Math.min(end,right+1)+off;
+            for(let j=Math.max(start,left-1)+off;j<stop;j++){
+              if(mask[j]&&!active)stack.push(j);
+              active=!!mask[j];
+            }
+          }
+        }
+        if(num<2 || r-l>dw*1.56+2 || d-t>dh*1.75+2)continue;
+        parts.push({l,t,r,d,num});
+        if(parts.length>50000)return matches;
+      }
+      parts.sort((a,b)=>a.l-b.l || a.t-b.t);
+      const maxGap=dh*.9+3;
+      // Bound work on pages containing thousands of tiny shapes.
+      let pairsRemaining=5000000, samplesRemaining=24000000;
+      for(let i=0;i<parts.length;i++){
+        const p=parts[i];
+        if (p.num<3) continue;
+        const l=p.l;
+        let r=p.r,t=p.t,d=p.d,area=0;
+        for(let j=i;j<parts.length;j++){
+          if(--pairsRemaining<0)return matches;
+          const q=parts[j];
+          if(q.l>r+maxGap || q.l-l>dw*1.56+2) break;
+          if(q.t>d+dh*.55+1 || q.d<t-dh*.55-1) continue;
+          const height=Math.max(d,q.d)-Math.min(t,q.t);
+          if(height>dh*1.7+2)continue;
+          r=Math.max(r,q.r);t=Math.min(t,q.t);d=Math.max(d,q.d);area+=q.num;
+          const a=r-l,b=d-t,sx=a/dw,sy=b/dh;
+          if(a>dw*1.56+2)break;
+          if(a<dw*.63-1 || b<dh*.55-1 || Math.abs(b-sx*dh)>Math.max(2.5,dh*.19))continue;
+          if (area<count*sx*sy*.46 || area>count*sx*sy*1.9)continue;
+          if ((samplesRemaining-=length)<0)return matches;
+          const similarity=score(im,l,t,a,b);
+          if(!(similarity>=Math.max(.77,threshold)))continue;
+          // Use the longer foreground axis for size, then put back the exact
+          // margins the user selected. This also preserves offset-based edits.
+          const s=dw>=dh?sx:sy;
+          const x=Math.max(0,Math.round(l+a/2-(x0+dw/2)*s));
+          const y=Math.max(0,Math.round(t+b/2-(y0+dh/2)*s));
+          const ww=Math.min(W-x,Math.round(w*s)),hh=Math.min(H-y,Math.round(h*s));
+          // Reject a partial word when extra strokes bleed into what
+          // should be blank padding on the left or right.
+          const left=Math.max(x+1,l-5),right=Math.min(x+ww-1,r+5);
+          let intrusion=0;
+          for(let row=t; row<d; row++) {
+            for(let i=left; i<l; i++)if(distance(pixels,(row*W+i)*4)>contrast*.4)intrusion++;
+            for(let i=r; i<right; i++)if(distance(pixels,(row*W+i)*4)>contrast*.4)intrusion++;
+          }
+          if(intrusion>=Math.max(1, Math.floor(b*.08)))continue;
+          if(ww>0 && hh>0 && s>=.60 && s<=1.59)matches.push({x,y,w:ww,h:hh,score:Math.min(1,similarity),adaptive:true});
+        }
+      }
+      return matches;
+    }
+  }
+
+
+  return function find(image, options = {}) {
+    checkImage(image);
+    const {threshold = 0.88, scales = [1], limit = 100} = options;
+    if (!Number.isFinite(threshold) || threshold < 0 || threshold > 1 ||
+        !Number.isInteger(limit) || limit < 0 || !Array.isArray(scales)) {
+      throw new Error('Expected a threshold from 0 to 1, nonnegative integer limit and array of scales.');
+    }
+    if (!limit) return [];
+    let matches = [];
+    const seen = new Set();
+    for (const scale of scales) {
+      if (!Number.isFinite(scale) || scale <= 0) throw new Error('Scales must be positive numbers.');
+      const w = Math.round(patch.width * scale), h = Math.round(patch.height * scale);
+      const key = w + 'x' + h;
+      if (w < 3 || h < 3 || w > image.width || h > image.height || seen.has(key)) continue;
+      seen.add(key);
+      let template = w === patch.width && h === patch.height ? original : cache.get(key);
+      if (!template) {
+        template = prepare(w, h);
+        if (cache.size >= 8) cache.delete(cache.keys().next().value);
+        cache.set(key, template);
+      }
+      if (template.contrast >= 3) matches = scan(image, template, threshold, limit, matches);
+    }
+    if (options.adaptive && threshold < 1) {
+      if (adaptive===undefined) adaptive=adaptiveModel();
+      if (adaptive) matches=adaptive(image,threshold,matches);
+    }
+    return suppress(matches, limit);
+  };
+}
+
+if (typeof module !== 'undefined') module.exports = makeMatcher;
+
+;
+// Shared by the offline editor and check.py. No source image or target pixels
+// belong in a rule. Only the label crop and the target's relative bounds travel.
+function ruleSettings(){
+  return {threshold:0.88, scales:[1,0.75,0.8,1.25,1.5], adaptive:true, limit:100};
+}
+
+function intersects(a,b){
+  return a.x < b.x+b.w && b.x < a.x+a.w && a.y < b.y+b.h && b.y < a.y+a.h;
+}
+
+function validateGeometry(rule, width, height){
+  const {dx,dy,w,h,color,expected}=rule;
+  if (![dx,dy,w,h,expected].every(Number.isSafeInteger) ||
+      Math.max(Math.abs(dx),Math.abs(dy),w,h)>16000 || w<4 || h<4 ||
+      expected<1 || expected>50 || color!=='#191c29') {
+    throw Error('Choose a valid box and an expected count between 1 and 50.');
+  }
+  if (width<4 || height<4 || width>2048 || height>2048 || width*height>300000){
+    throw Error('Draw a tighter box around a small, distinct label.');
+  }
+  const target={x:dx-2,y:dy-2,w:w+4,h:h+4};
+  if(intersects({x:0,y:0,w:width,h:height},target)){
+    throw Error('Leave at least two pixels between the label and the value box.');
+  }
+}
+
+async function loadRule(obj){
+  const fields=['format','anchor','dx','dy','w','h','color','expected'];
+  if(!obj || obj.format!=='spotagain-anchor-v1'||Object.keys(obj).some(k=>!fields.includes(k))||
+     typeof obj.anchor!=='string'||obj.anchor.length>2000000||
+     !/^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/]*={0,2}$/.test(obj.anchor)){
+    throw Error('Select a valid SpotAgain label rule.');
+  }
+  const bytes=atob(obj.anchor.slice(22));
+  if(bytes.length<33||bytes.slice(12,16)!=='IHDR')throw Error('Invalid label image.');
+  const view=new DataView(Uint8Array.from(bytes.slice(16,24),c=>c.charCodeAt(0)).buffer);
+  const width=view.getUint32(0),height=view.getUint32(4);
+  validateGeometry(obj,width,height);
+  const img=new Image();
+  img.src=obj.anchor;
+  await img.decode();
+  if(img.naturalWidth!==width || img.naturalHeight!==height)throw Error('Unexpected label dimensions.');
+  const canvas=document.createElement('canvas');
+  canvas.width=width;canvas.height=height;
+  const t=canvas.getContext('2d');
+  t.fillStyle='white';t.fillRect(0,0,width,height);
+  t.drawImage(img,0,0);
+  const patch=t.getImageData(0,0,width,height);
+  const {dx,dy,w,h,color,expected}=obj;
+  return {patch,dx,dy,w,h,color,expected};
+}
+
+function exportRule(rule){
+  const {patch,dx,dy,w,h,color,expected}=rule;
+  validateGeometry(rule,patch.width,patch.height);
+  const c=document.createElement('canvas');
+  c.width=patch.width;c.height=patch.height;
+  c.getContext('2d').putImageData(patch,0,0);
+  return {format:'spotagain-anchor-v1',anchor:c.toDataURL('image/png'),dx,dy,w,h,color,expected};
+}
+
+// Do not silently clip, accept ambiguous labels, or overlap an anchor.
+// Keep valid proposals for review even if a different proposal had an issue.
+function projectRule(rule, found, width, height){
+  const {patch,dx,dy,w,h,expected}=rule;
+  validateGeometry(rule,patch.width,patch.height);
+  const boxes=[], issues=new Set();
+  if(found.length!==expected){
+    issues.add(found.length ? 'Expected '+expected+' label(s), found '+found.length+'.' : 'Label missing.');
+  }
+  for(const m of found){
+    const sx=m.w/patch.width,sy=m.h/patch.height;
+    if(![m.x,m.y,m.w,m.h,m.score].every(Number.isFinite)||sx<=0||sy<=0||
+       m.x<0||m.y<0||m.x+m.w>width||m.y+m.h>height){
+      issues.add('Invalid label position.');continue;
+    }
+    const left=m.x+Math.floor(dx*sx)-2,top=m.y+Math.floor(dy*sy)-2;
+    const right=m.x+Math.ceil((dx+w)*sx)+2,bottom=m.y+Math.ceil((dy+h)*sy)+2;
+    const b={x:left,y:top,w:right-left,h:bottom-top,score:m.score};
+    if(left<0 || top<0 || right>width || bottom>height){
+      issues.add('Cover goes beyond the image.');continue;
+    }
+    if(found.some(other=>intersects(other,b))||boxes.some(other=>intersects(other,b))){
+      issues.add('Overlapping labels or covers.');continue;
+    }
+    if(m.score<0.88 || Math.abs(sx-sy)>0.12)issues.add('Check size or confidence.');
+    boxes.push(b);
+  }
+  return {boxes,issues:[...issues]};
+}
+
+if(typeof module!=='undefined')module.exports={projectRule,ruleSettings,validateGeometry};
+
+;
+// Draw on an unclipped copy of the original at its native pixel size. Keep
+// handles, selections and match markers on a separate preview layer.
+function paintCovers(ctx, edits) {
+  function contrast(hex) {
+    const [r, g, b] = hex.slice(1).match(/../g).map(byte => {
+      const c = parseInt(byte, 16) / 255;
+      return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? '#000000' : '#ffffff';
+  }
+
+  function drawLabel(text, color, x, y, w, h) {
+    const font = size => '600 ' + size + 'px system-ui, sans-serif';
+    const maxWidth = w * 0.92;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = contrast(color);
+    ctx.font = font(100);
+    const sample = ctx.measureText(text);
+    const height = sample.actualBoundingBoxAscent + sample.actualBoundingBoxDescent || 100;
+    const size = Math.min(h * 0.59, 100 * h * 0.64 / height, 100 * maxWidth / sample.width);
+    ctx.font = font(Math.max(1, Math.floor(size)));
+    const actual = ctx.measureText(text);
+    const baseline = (actual.actualBoundingBoxAscent - actual.actualBoundingBoxDescent) / 2;
+    ctx.fillText(text, x + w / 2, y + h / 2 + baseline, maxWidth);
+  }
+
+  for (const { x, y, w, h, pad = 0, color, style, label, image } of edits) {
+    if (![x, y, w, h, pad].every(Number.isFinite) || w <= 0 || h <= 0) {
+      throw new RangeError('Invalid cover bounds');
+    }
+    // Fractional fill edges can leave part of a source pixel visible.
+    const p = Math.max(0, pad);
+    const left = Math.floor(x - p);
+    const top = Math.floor(y - p);
+    const width = Math.ceil(x + w + p) - left;
+    const height = Math.ceil(y + h + p) - top;
+    // Never accept a transparent color, even for image replacements.
+    const ink = /^#[0-9a-f]{6}$/i.test(color) ? color : '#151923';
+    ctx.save();
+    try {
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.filter = 'none';
+      ctx.shadowColor = 'transparent';
+      ctx.fillStyle = ink;
+      ctx.fillRect(left, top, width, height);
+
+      if (style === 'ink') continue;
+      const bounds = new Path2D();
+      bounds.rect(left, top, width, height);
+      ctx.clip(bounds);
+      if (style === 'label' && label) {
+        drawLabel(String(label), ink, x, y, w, h);
+      } else if (style === 'image' && image) {
+        const iw = image.naturalWidth ?? image.videoWidth ?? image.displayWidth ?? image.width;
+        const ih = image.naturalHeight ?? image.videoHeight ?? image.displayHeight ?? image.height;
+        if (!(iw > 0 && ih > 0)) throw new Error('Replacement image has not loaded');
+        const scale = Math.min(w / iw, h / ih);
+        const dw = iw * scale;
+        const dh = ih * scale;
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(image, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+      }
+    } finally {
+      ctx.restore();
+    }
+  }
+}
+
+// A minimal ZIP writer. PNG data is already compressed, so use STORE and
+// keep references to the fresh PNG blobs instead of copying the whole batch.
+async function packPngs(blobs) {
+  const crcTable = new Uint32Array(256);
+  for (let i = 0; i < 256; i++) {
+    let c = i;
+    for (let j = 0; j < 8; j++) c = (c >>> 1) ^ ((c & 1) ? 0xedb88320 : 0);
+    crcTable[i] = c;
+  }
+  async function crc32(blob) {
+    let crc = 0xffffffff;
+    const chunk = 1024 * 1024;
+    for (let offset = 0; offset < blob.size; offset += chunk) {
+      const bytes = new Uint8Array(await blob.slice(offset, offset + chunk).arrayBuffer());
+      for (let i = 0; i < bytes.length; i++) {
+        crc = crcTable[(crc ^ bytes[i]) & 255] ^ (crc >>> 8);
+      }
+    }
+    return (crc ^ 0xffffffff) >>> 0;
+  }
+
+  function header(central, name, size, crc, offset) {
+    const start = central ? 46 : 30;
+    const bytes = new Uint8Array(start + name.length);
+    const view = new DataView(bytes.buffer);
+    view.setUint32(0, central ? 0x02014b50 : 0x04034b50, true);
+    if (central) {
+      view.setUint16(4, 20, true); // Version made by
+      view.setUint32(42, offset, true);
+    }
+    const base = central ? 6 : 4;
+    view.setUint16(base, 20, true); // Version needed
+    view.setUint16(base + 8, 0x21, true); // Fixed DOS date, 1980-01-01
+    view.setUint32(base + 10, crc, true);
+    view.setUint32(base + 14, size, true);
+    view.setUint32(base + 18, size, true);
+    view.setUint16(base + 22, name.length, true);
+    bytes.set(name, start);
+    return bytes;
+  }
+
+  if (blobs.length >= 0xffff) throw new RangeError('Too many files for a single ZIP');
+  const parts = [];
+  const directory = [];
+  let offset = 0;
+  let dirSize = 0;
+  for (const [index, blob] of blobs.entries()) {
+    const number = String(index + 1).padStart(2, '0');
+    const name = new TextEncoder().encode('spotagain-' + number + '.png');
+    if (offset + dirSize + blob.size + 30 + 46 + 2 * name.length + 22 >= 0xffffffff) {
+      throw new RangeError('ZIP exceeds 4 GB. Export in smaller batches.');
+    }
+    const crc = await crc32(blob);
+    const local = header(false, name, blob.size, crc, offset);
+    const central = header(true, name, blob.size, crc, offset);
+    parts.push(local, blob);
+    directory.push(central);
+    offset += local.length + blob.size;
+    dirSize += central.length;
+  }
+
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true);
+  end.setUint16(8, directory.length, true);
+  end.setUint16(10, directory.length, true);
+  end.setUint32(12, dirSize, true);
+  end.setUint32(16, offset, true);
+  return new Blob([...parts, ...directory, end.buffer], { type: 'application/zip' });
+}
+
+if (typeof module === 'object' && module.exports) module.exports = { paintCovers, packPngs };
+
+;
+// Fictional UI samples. The only location supplied to the search is the first user badge.
+function examples(){
+  const people=['Maya Chen','Alex Park','Sam Reid','Jo Rivera','Emi Ito'];
+  const themes=[['#ff925f','#78282c'],['#bdb6ff','#343477'],['#b3e3db','#174a46'],['#ffda65','#72431e'],['#ffa8c9','#762461']];
+  return ['Design chat','Activity','Team notes'].map((title,j)=>{
+    const c=blank(720,948),t=c.getContext('2d');t.scale(2,2);
+    const ink='#202037',gray='#74778b',border='#eef0f6';
+    function box(x,y,w,h,r,color){t.fillStyle=color;t.beginPath();t.roundRect(x,y,w,h,r);t.fill()}
+    function text(v,x,y,size=14,color=ink,bold=400){t.fillStyle=color;t.font=bold+' '+size+'px "Segoe UI", Arial, sans-serif';t.fillText(v,x,y)}
+    function dot(x,y,r,color){t.beginPath();t.fillStyle=color;t.arc(x,y,r,0,Math.PI*2);t.fill()}
+    function person(i,x,y){
+      const [bg,fg]=themes[i];
+      dot(x+16,y+16,16,bg);t.save();t.translate(x+16,y+16);t.rotate((i-2)*.14);
+      dot(-5,-2,1.8,fg);dot(5,-2,1.8,fg);t.strokeStyle=fg;t.lineWidth=2;t.lineCap='round';t.beginPath();t.arc(0,1,6,.38,2.76);t.stroke();t.restore();
+      text(people[i],x+42,y+21,16,ink,700);
+    }
+    box(0,0,360,474,0,'white');
+    box(0,0,360,64,0,['#f2efff','#e3f7f0','#ffefdf'][j]);
+    const accent=['#6b51db','#137c64','#c26132'][j];
+    text(['#','↗','▤'][j],22,40,23,accent,700);text(title,52,40,20,ink,700);
+    for(let i=0;i<3;i++)dot(312+9*i,33,2,accent);
+    if(j===0){
+      person(0,22,87);text('9:41 AM',268,108,12,gray);
+      text('The new cover is ready!',64,138,15);
+      // Tiny poster artwork
+      t.save();t.beginPath();t.roundRect(64,152,269,110,10);t.clip();
+      box(64,152,269,110,0,'#262951');
+      dot(276,198,47,'#fa794f');dot(261,186,27,'#ffdc72');
+      for(let i=0;i<3;i++){
+        t.beginPath();t.moveTo(54,260);t.quadraticCurveTo(105,180+27*i,215,220+17*i);t.quadraticCurveTo(286,245+16*i,350,170+29*i);t.lineTo(350,290);t.lineTo(54,290);t.fillStyle=['#a399ff','#6e57df','#3f36a0'][i];t.fill()
+      }
+      text('Orbit.',82,201,34,'white',700);t.restore();
+      person(1,22,285);text('9:45 AM',268,306,12,gray);text('Love the colors.',64,334,15);
+      person(0,22,358);text('9:46 AM',268,379,12,gray);text('I’ll send it to the team.',64,407,15);
+      box(22,428,316,32,10,'#f3f4f8');text('Write a message…',36,449,13,gray);
+    } else if(j===1){
+      text('TODAY',22,95,11,gray,650);
+      [2,0,3,0].forEach((i,k)=>{
+        let y=116+88*k;box(22,y+1,4,31,2,['#70c3b4','#987bf4','#ffbe64','#987bf4'][k]);
+        person(i,42,y);text(['2m','8m','1h','2h'][k],310,y+20,13,gray);
+        text(['created a new task','pinned the cover design','joined your workspace','shared a new file'][k],84,y+49,14);
+        if(k!==3)box(42,y+67,296,1,0,border);
+      })
+    } else {
+      ['Launch plan','Weekly sync','Things to try'].forEach((v,k)=>{
+        let y=81+k*129;
+        box(17,y,326,116,12,border);box(18,y+1,324,114,11,'white');
+        text(v,35,y+29,17,ink,700);
+        text(['Three things left to ship.','Friday at 10 works best.','Collect feedback from the beta.'][k],35,y+53,14,gray);
+        person([0,4,0][k],35,y+69);
+        box(243,y+72,82,26,13,['#e6f6ef','#fff0dd','#eeebff'][k]);text(['   Ready','  Review','   Ideas'][k],254,y+89,12,['#1d694e','#995916','#5837ce'][k],600);
+      })
+    }
+    return {name:['chat.png','activity.png','notes.png'][j],canvas:c};
+  })
+}
+const sampleBox={x:38,y:168,w:268,h:76};
+
+;
+const $=id=>document.getElementById(id);
+const paths={
+  lock:'M6 10h12v10H6z M8 10V7a4 4 0 0 1 8 0v3 M12 14v2',
+  help:'M21 12a9 9 0 1 1-9-9 9 9 0 0 1 9 9M9.5 9a2.5 2.5 0 1 1 4 2c-1 .7-1.5 1-1.5 2M12 16.5h.01',
+  save:'M4 15v5h16v-5 M12 3v12 M7 10l5 5 5-5',
+  plus:'M12 4v16M4 12h16',undo:'M8 4l-5 5 5 5M3 9h11a6 6 0 0 1 0 12h-3',
+  file:'M3 4h18v16H3z M3 16l6-6 5 5 3-3 4 4M16 8h.01',
+  zoom:'M4 9V4h5M15 4h5v5M4 15v5h5M20 15v5h-5',
+  reset:'M4 11a8 8 0 1 1 2 7 M4 5v6h6',x:'M5 5l14 14M5 19L19 5'
+};
+function icon(k){return '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[k]+'"/></svg>'}
+document.querySelectorAll('[data-i]').forEach(el=>el.innerHTML=icon(el.dataset.i));
+if(navigator.platform.includes('Mac'))$('pasteKey').textContent='⌘ V';
+function el(tag,cs='',text=''){const d=document.createElement(tag);d.className=cs;d.textContent=text;return d}
+function btn(label,fn,css=''){const b=el('button',css,label);b.onclick=fn;return b}
+function blank(w,h){const c=el('canvas');c.width=w;c.height=h;return c}
+function ctx(c){return c.getContext('2d',{willReadFrequently:true})}
+function imageOf(c){return ctx(c).getImageData(0,0,c.width,c.height)}
+function plural(n,label){return n+' '+label+(n===1?'':label==='match'?'es':'s')}
+function line(...kids){const l=el('div','line');l.append(...kids);return l}
+let fade;
+function say(msg){
+  clearTimeout(fade);$('toast').textContent=msg;$('toast').hidden=false;
+  fade=setTimeout(()=>$('toast').hidden=true,4200)
+}
+function modal(title,big=false){
+  $('modalTitle').textContent=title;$('modal').className=big?'big':'';
+  $('body').replaceChildren();if(!$('modal').open)$('modal').showModal();return $('body')
+}
+function closeModal(){$('modal').close();$('body').replaceChildren()}
+$('modal').addEventListener('cancel',closeModal);
+$('close').onclick=closeModal;
+function ask(title,message,yes,action){
+  const m=modal(title);
+  m.append(el('p','',message),line(btn('Cancel',closeModal),btn(yes,()=>{closeModal();action()},'primary')))
+}
+function download(blob,name){
+  const link=el('a');link.href=URL.createObjectURL(blob);link.download=name;
+  document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(link.href),60000)
+}
+// One replaceable worker. Every newer selection invalidates the previous result.
+let job=null;
+function cancelJob(){
+  if(!job)return;
+  job.stop=true;job.worker.terminate();job.fail?.(new Error('Cancelled'));job=null;
+}
+function matcherJob(patch){
+  cancelJob();
+  const source=makeMatcher.toString()+';let find;onmessage=({data:d})=>{try{if(!find)find=makeMatcher(d.patch);postMessage({hits:find(d.im,d.opts)})}catch(e){postMessage({error:e.message})}}';
+  const url=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));
+  const worker=new Worker(url);URL.revokeObjectURL(url);
+  const token=job={worker,stop:false,run(im,opts){
+    return new Promise((resolve,reject)=>{
+      token.fail=reject;
+      worker.onmessage=({data})=>{token.fail=null;data.error?reject(Error(data.error)):resolve(data.hits)};
+      worker.onerror=()=>reject(Error('This browser could not start local search. Try Chrome or Edge.'));
+      worker.postMessage({patch,im,opts},[im.data.buffer]);patch=null;
+    })
+  }};
+  return token
+}
+function settings(){return {threshold:Number($('threshold').value)||.88,scales:$('scales').checked?[1,.75,.8,1.25,1.5]:[1],adaptive:!clip&&$('scales').checked,limit:100}}
+let items=[],sample=false,historyStack=[],hits=[],seed=null,single=false,searching=false,loading=false;
+let style='label',color='#5241c9',stamp=null,extra='',clip=null;
+function still(i){
+  const c=items[i].canvas,copy=blank(c.width,c.height),t=ctx(copy);
+  t.drawImage(c,0,0);
+  for(const group of historyStack)paintCovers(t,group.filter(h=>h.idx===i));
+  return copy;
+}
+function drawCrop(image){
+  const c=$('needle');c.width=image.width;c.height=image.height;ctx(c).putImageData(image,0,0);
+  c.style.width=Math.min(228,image.width)+'px';
+}
+function locate(d,r,c){
+  Object.assign(d.style,{left:r.x/c.width*100+'%',top:r.y/c.height*100+'%',width:r.w/c.width*100+'%',height:r.h/c.height*100+'%'})
+}
+function mountFrame(i,canvas,large=false){
+  const d=el('div','frame');d.dataset.idx=i;d.append(canvas);
+  if(large)d.style.width=Math.min(canvas.width,Math.max(300,innerHeight*.57*canvas.width/canvas.height))+'px';
+  else d.style.width=Math.min(canvas.width,Math.max(170,(clip?510:635)*canvas.width/canvas.height))+'px';
+  if(!clip&&matchMedia('(max-width:650px)').matches&&!large){
+    d.style.touchAction='pan-x pan-y';canvas.style.touchAction='pan-x pan-y';
+  }
+  let start,box,draw,tap;
+  function pt(e){
+    const r=canvas.getBoundingClientRect();
+    return [Math.round(canvas.width*Math.min(1,Math.max(0,(e.clientX-r.left)/r.width))),Math.round(canvas.height*Math.min(1,Math.max(0,(e.clientY-r.top)/r.height)))];
+  }
+  canvas.onpointerdown=e=>{
+    if(e.button!==0||loading||(byLabel&&searching)||clip?.running||clip?.seeking||!e.isPrimary)return;
+    if(!large&&e.pointerType==='touch'&&!clip){tap={x:e.clientX,y:e.clientY};return}
+    e.preventDefault();canvas.setPointerCapture(e.pointerId);start=pt(e);box=null;
+    draw=el('div','drawing');d.append(draw)
+  };
+  canvas.onpointermove=e=>{
+    if(!start)return;
+    const [x,y]=pt(e),[sx,sy]=start;
+    box={x:Math.min(sx,x),y:Math.min(sy,y),w:Math.abs(sx-x),h:Math.abs(sy-y)};
+    locate(draw,box,canvas)
+  };
+  canvas.onpointercancel=()=>{draw?.remove();start=null;tap=null};
+  canvas.onpointerup=e=>{
+    if(tap){
+      const moved=Math.hypot(e.clientX-tap.x,e.clientY-tap.y);tap=null;
+      if(moved<8)enlarge(i);return
+    }
+    if(!start)return;canvas.onpointermove(e);start=null;draw.remove();
+    if(box.w<4||box.h<4){if(!large&&!clip)enlarge(i);else say('Drag a larger rectangle to select the detail.');return}
+    if($('modal').open)closeModal();
+    choose(i,box,canvas);
+  };
+  return d
+}
+function choose(i,box,c){
+  if(byLabel)return drawRuleBox(i,box,c);
+  if(box.w*box.h>2200000&&!single){say('Choose a smaller detail or use This box only.');return}
+  seed={...box,idx:i,excluded:[],patch:ctx(c).getImageData(box.x,box.y,box.w,box.h)};
+  drawCrop(seed.patch);
+  if(clip){seed.time=clip.v.currentTime;clearResults();refresh();return}
+  search()
+}
+function sameHit(a,b){
+  const w=Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x);
+  const h=Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y);
+  return a.idx===b.idx&&w>0&&h>0&&w*h>=Math.min(a.w*a.h,b.w*b.h)*.5
+}
+function markers(){
+  if(byLabel)return showProposals();
+  document.querySelectorAll('.frame').forEach(d=>{
+    d.querySelectorAll('.hit').forEach(b=>b.remove());
+    const i=Number(d.dataset.idx),mine=hits.filter(h=>h.idx===i);
+    for(const h of mine){
+      const b=btn('',()=>{
+        if(clip||searching||!seed)return;
+        h.off=!h.off;
+        if(h.off)seed.excluded.push(h);
+        else seed.excluded=seed.excluded.filter(a=>!sameHit(a,h));
+        markers();refresh()
+      },'hit'+(h.off?' off':'')+(isResized(h)?' resized':''));
+      if(clip){b.disabled=true;b.style.pointerEvents='none'}
+      b.title=clip?'Selected area':(h.off?'Include':'Exclude')+' this match';
+      b.setAttribute('aria-label',b.title+' at '+h.x+', '+h.y);b.setAttribute('aria-pressed',!h.off);
+      locate(b,h,d.firstChild);d.append(b);
+    }
+    const tag=d.parentElement.querySelector('.count');
+    if(tag){const n=mine.filter(h=>!h.off).length;
+      const applied=historyStack.flat().filter(h=>h.idx===i).length;
+      tag.textContent=seed?plural(n,'match'):plural(applied,'edit');
+      tag.hidden=!seed&&!applied}
+  })
+}
+function render(){
+  const board=$('board');board.replaceChildren();board.hidden=!!clip;$('film').hidden=!clip;
+  $('sample').hidden=!sample;$('tools').hidden=!!clip;$('modeRow').hidden=!!clip;$('vtools').hidden=!clip;
+  $('undo').hidden=!!clip;$('drop').hidden=!!clip;$('exportLabel').textContent=clip?'CSV':'Export';
+  $('headline').textContent=clip?'Find a detail in a recording':'Find & replace for screenshots';
+  $('subline').textContent=clip?'Scrub to an example, draw a box around it, then search for other moments it appears.':'Draw around a name, avatar or logo once. Find copies across your images, even when they move.';
+  $('total').textContent=clip?'Video · '+formatTime(clip.v.duration):plural(items.length,'screenshot');
+  $('modes').hidden=!!clip;
+  $('copiesMode').setAttribute('aria-pressed',!byLabel);
+  $('labelMode').setAttribute('aria-pressed',byLabel);
+  $('findPanel').hidden=byLabel;
+  $('tools').hidden=!!clip||byLabel;
+  $('labelPanel').hidden=!byLabel;
+  $('sizeOption').textContent=clip?'Try 75%, 80%, 125% and 150% sizes':'Look for resized copies';
+  if(clip){drawVideo();refresh();return}
+  if(byLabel){
+    $('headline').textContent='Hide values that change';
+    $('subline').textContent='Find a public label and cover the space beside it, even when the label moves. Review before exporting.';
+  }
+  if(items.length<3)board.dataset.cols=items.length;else delete board.dataset.cols;
+  items.forEach((item,i)=>{
+    const card=el('div','card'),foot=el('div','cardfoot'),z=btn('',()=>enlarge(i),'plain');
+    z.innerHTML=icon('zoom');z.title='Enlarge image '+(i+1);z.setAttribute('aria-label',z.title);
+    foot.append(el('span','fname',item.name),el('span','count'),z);card.append(mountFrame(i,still(i)),foot);board.append(card);
+  });
+  markers();refresh()
+}
+function enlarge(i){
+  const m=modal(items[i].name,true),view=el('div','viewer'),c=still(i),d=mountFrame(i,c,true);
+  let fit=d.style.width;view.append(d);
+  const zoom=btn('Actual size',()=>{const on=zoom.textContent==='Actual size';d.style.maxWidth=on?'none':'100%';d.style.width=on?c.width+'px':fit;zoom.textContent=on?'Fit':'Actual size'});
+  m.append(el('p','',byLabel?ruleInstructions():'Drag around a detail to select it. Click a highlighted match to include or exclude it.'),view,line(zoom,btn('Done',closeModal,'dark')));markers()
+}
+function refresh(){
+  const active=hits.filter(h=>!h.off),n=active.length,groups=new Set(active.map(h=>h.idx)).size;
+  $('needle').hidden=!seed;$('prompt').hidden=!!seed;$('clear').hidden=!seed;
+  $('prompt').textContent=clip?'Draw a box on the frame':'Drag a box on any screenshot';
+  $('summary').textContent=searching?'Searching…':seed?plural(n,'match')+' in '+plural(groups,'image'):historyStack.length?plural(historyStack.flat().length,'edit')+' applied':'';
+  $('tip').textContent=extra||(searching?'Comparing pixels on this device.':!seed?'Use a close crop to avoid unrelated details.':single?'Only the selected area will change.':'Click a highlight to exclude it. Click again to include it.');
+  $('apply').textContent=searching?'Searching…':n?(active.some(isResized)?'Review & replace':'Replace '+plural(n,'match')):'Replace matches';
+  $('apply').disabled=loading||searching||!n||(style==='label'&&!$('label').value.trim())||(style==='image'&&!stamp);
+  $('undo').disabled=loading||!historyStack.length;
+  $('export').disabled=loading||searching||!exportableIds().length;
+  $('open').disabled=loading;$('reset').disabled=loading;
+  $('tuning').hidden=single&&!clip;
+  $('many').setAttribute('aria-pressed',!single);$('single').setAttribute('aria-pressed',single);
+  $('labelMode').disabled=$('copiesMode').disabled=loading;
+  const missing=!clip&&!byLabel&&!single&&!searching&&seed&&Number($('threshold').value)>.73?unmatchedImages():[];
+  $('checkMore').hidden=!missing.length;
+  if(missing.length)$('checkMore').textContent='Check '+plural(missing.length,'image')+' without matches';
+  $('checkMore').disabled=loading;
+  if(byLabel)refreshRule();
+  if(clip)videoState();
+  else for(const k of ['scales','threshold','clear'])$(k).disabled=false
+}
+function deselect(){
+  cancelJob();hits=[];seed=null;extra='';searching=false;
+  if(clip)clearResults();
+  $('needle').width=1;markers();refresh()
+}
+async function search(){
+  cancelJob();searching=false;
+  if(clip){clearResults();refresh();return}
+  hits=[];extra='';
+  if(!seed){markers();refresh();return}
+  const {idx,x,y,w,h,patch}=seed;
+  const restore=m=>({...m,off:seed.excluded.some(a=>sameHit(a,m))});
+  hits=[restore({idx,x,y,w,h,score:1})];
+  if(!single&&w*h>2200000){
+    extra='Choose a smaller area to search. You can still edit this box.';single=true
+  }
+  if(single){hits[0].off=false;markers();refresh();return}
+  searching=true;markers();refresh();
+  let token;
+  try{
+    token=matcherJob(patch);const opts=settings();
+    for(let i=0;i<items.length;i++){
+      const frame=$('board').children[i].querySelector('canvas');
+      const found=await token.run(imageOf(frame),opts);
+      if(token.stop)return;
+      if(found.length>=opts.limit)extra='Limit reached. Only the first 100 matches per image are shown.';
+      for(const m of found){
+        if(i===idx && Math.abs(m.x-x)<w*.45&&Math.abs(m.y-y)<h*.45)continue;
+        hits.push(restore({...m,idx:i}))
+      }
+    }
+  }catch(e){
+    if(token?.stop)return;
+    extra=e.message+' You can still replace the selected box.'
+  }
+  const resized=hits.filter(isResized).length;
+  if(resized&&!extra)extra=plural(resized,'match')+' in amber may differ in size or appearance. Check them before replacing.';
+  cancelJob();searching=false;markers();refresh()
+}
+function editStyle(){
+  $('label').hidden=style!=='label';$('swap').hidden=style!=='image';
+  document.querySelectorAll('[data-style]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.style===style));
+  for(const b of $('colors').children)b.setAttribute('aria-pressed',b.dataset.color===color);
+  refresh()
+}
+for(const [name,value] of Object.entries({Ink:'#191c29',Iris:'#5241c9',Teal:'#14695e',Peach:'#ffb483',Mint:'#c1f2c6',White:'#ffffff'})){
+  const b=btn('',()=>{color=value;editStyle()});b.dataset.color=value;b.style.setProperty('--color',value);b.title=name;b.setAttribute('aria-label',name);
+  if(name==='White')b.style.borderColor='#a3a7b4';$('colors').append(b)
+}
+$('styles').onclick=e=>{if(e.target.dataset.style){style=e.target.dataset.style;editStyle()}};
+$('label').oninput=refresh;
+$('apply').onclick=()=>{
+  if(hits.some(h=>!h.off&&isResized(h))){reviewSizes();return}
+  applySelected()
+};
+function applySelected(){
+  const changes=hits.filter(h=>!h.off).map(h=>({...h,style,color,label:$('label').value.trim(),image:style==='image'?stamp:null,pad:isResized(h)?3:1}));
+  if(!changes.length||searching||loading)return;
+  historyStack.push(changes);deselect();render();
+  say(plural(changes.length,'match')+' replaced. Review before exporting.')
+};
+$('undo').onclick=()=>{
+  const group=historyStack.pop();
+  if(group?.labelRule===labelRule)finishedRule=false;
+  deselect();render();if(byLabel&&labelRule&&!finishedRule)runRule()
+};
+$('many').onclick=()=>{single=false;search()};$('single').onclick=()=>{single=true;search()};
+$('threshold').onchange=$('scales').onchange=search;$('clear').onclick=deselect;
+
+;
+// Video is searched as a sequence of stills. The timestamps describe samples, not exact cuts.
+function formatTime(seconds){
+  const d=Math.round(seconds*100);
+  return [Math.floor(d/360000),Math.floor(d/6000)%60,Math.floor(d/100)%60].map(x=>String(x).padStart(2,'0')).join(':')+'.'+String(d%100).padStart(2,'0')
+}
+function waitMedia(v,event){
+  return new Promise((resolve,reject)=>{
+    function done(e){
+      clearTimeout(timeout);v.removeEventListener(event,done);v.removeEventListener('error',done);
+      if(e?.type===event)resolve();else reject(Error('Could not read this video. Try a seekable MP4 or WebM supported by your browser.'))
+    }
+    const timeout=setTimeout(done,13000);
+    v.addEventListener(event,done);v.addEventListener('error',done)
+  })
+}
+async function loadVideo(file){
+  const url=URL.createObjectURL(file),v=el('video');v.muted=true;v.playsInline=true;v.preload='auto';
+  try{
+    const ready=waitMedia(v,'loadeddata');v.src=url;await ready;
+    if(!isFinite(v.duration)||v.duration<=0||!v.videoWidth)throw Error('Use a video with a known duration. Re-export the recording as MP4 if needed.');
+    const scale=Math.min(1,1080/Math.max(v.videoWidth,v.videoHeight));
+    const c=blank(Math.max(1,Math.round(v.videoWidth*scale)),Math.max(1,Math.round(v.videoHeight*scale)));
+    clean();clip={url,v,c,ranges:[],rows:[],running:false,seeking:false,seq:0};
+    $('scrub').max=Math.max(0,v.duration-.001);$('scrub').value=0;
+    $('every').value=String([1,2,5,10,30].find(s=>v.duration/s<=1200)||30);
+    render()
+  }catch(e){URL.revokeObjectURL(url);throw e}
+}
+function disposeVideo(){
+  if(clip){clip.seq++;clip.v.removeAttribute('src');clip.v.load();URL.revokeObjectURL(clip.url);clip=null}
+  $('vstage').replaceChildren();$('clips').replaceChildren();$('seekbar').replaceChildren()
+}
+function capture(z){ctx(z.c).drawImage(z.v,0,0,z.c.width,z.c.height)}
+function drawVideo(){
+  const z=clip;capture(z);$('vstage').replaceChildren(mountFrame(0,z.c));
+  $('scrub').value=z.v.currentTime;$('clock').textContent=formatTime(z.v.currentTime);
+  hits=seed&&Math.abs(z.v.currentTime-seed.time)<.005?[seed]:[];
+  const row=z.rows.find(r=>Math.abs(r.time-z.v.currentTime)<.005);
+  if(row)hits=row.hits.map(h=>({...h,idx:0}));
+  markers()
+}
+async function seek(z,time){
+  const t=Math.max(0,Math.min(z.v.duration-.001,time));
+  if(!z.v.seeking&&Math.abs(z.v.currentTime-t)<.0001)return;
+  const ready=waitMedia(z.v,'seeked');z.v.currentTime=t;await ready
+}
+async function scrub(time){
+  if(!clip||clip.running)return;
+  const z=clip;z.pending=time;
+  if(z.seeking)return;
+  z.seeking=true;refresh();
+  try{
+    while(z===clip&&z.pending!=null){
+      const t=z.pending;z.pending=null;await seek(z,t);if(z===clip)drawVideo()
+    }
+  }catch(e){if(clip===z)say(e.message)}
+  finally{z.seeking=false;if(z===clip)refresh()}
+}
+function videoState(){
+  const z=clip;
+  $('scan').textContent=z.running?'Stop search':'Find timestamps';
+  $('scan').disabled=!seed||z.seeking||loading;
+  $('summary').textContent=z.status||(seed?'Selected at '+formatTime(seed.time):'');
+  $('tip').textContent=z.rows.length?'Select a time below the frame to jump to a match.':'Choose a distinct detail. Small text and fast changes can be missed.';
+  $('export').disabled=!z.rows.length||z.running||loading;
+  for(const k of ['back','next','scrub','every','scales','threshold','clear'])$(k).disabled=z.running;
+}
+function clearResults(){
+  if(!clip)return;
+  cancelJob();const z=clip;z.seq++;z.running=false;z.rows=[];z.ranges=[];z.status='';
+  $('seekbar').replaceChildren();$('clips').replaceChildren();hits=seed&&Math.abs(z.v.currentTime-seed.time)<.005?[seed]:[];markers()
+}
+function groups(rows,step){
+  const out=[];
+  for(const {time} of rows){
+    const last=out.at(-1);
+    if(!last||time-last.end>step*1.01)out.push({start:time,end:time});else last.end=time
+  }
+  return out
+}
+function renderTimes(z,step){
+  z.ranges=groups(z.rows,step);$('seekbar').replaceChildren();$('clips').replaceChildren();
+  for(const r of z.ranges){
+    const b=el('span');b.style.left=100*r.start/z.v.duration+'%';
+    b.style.width=100*(r.end-r.start+Math.min(.2,step))/z.v.duration+'%';$('seekbar').append(b);
+    const label=formatTime(r.start)+(r.start===r.end?'':' – '+formatTime(r.end));
+    $('clips').append(btn(label,()=>scrub(r.start)))
+  }
+  z.status=plural(z.rows.length,'sampled frame')+' · '+plural(z.ranges.length,'run')
+}
+async function scan(){
+  const z=clip;
+  if(!z||!seed||z.seeking)return;
+  if(z.running){clearResults();refresh();scrub(seed.time);return}
+  const step=Number($('every').value),count=Math.ceil(z.v.duration/step);
+  if(count>3600){say('Increase the sample interval or choose a shorter clip. Limit 3,600 samples.');return}
+  clearResults();const id=z.seq,opts=settings();z.running=true;refresh();opts.limit=25;
+  try{
+    const token=matcherJob(seed.patch);
+    for(let n=0;n<count;n++){
+      const t=n*step;
+      z.status='Searching '+(n+1)+' of '+count+'…';videoState();
+      await seek(z,t);if(z!==clip||z.seq!==id)return;
+      capture(z);$('clock').textContent=formatTime(t);$('scrub').value=t;
+      const found=await token.run(imageOf(z.c),opts);if(z!==clip||z.seq!==id)return;
+      hits=found.map(h=>({...h,idx:0}));markers();
+      if(found.length)z.rows.push({time:t,hits:found})
+    }
+    renderTimes(z,step);
+    if(!z.rows.length)z.status='No samples matched. Try Loose or a shorter interval.'
+  }catch(e){
+    if(z!==clip||z.seq!==id)return;
+    z.status=e.message;z.rows=[]
+  }
+  if(z!==clip||z.seq!==id)return;
+  cancelJob();z.running=false;refresh();scrub(z.rows[0]?.time??seed.time)
+}
+function saveCSV(){
+  if(!clip?.rows.length||clip.running)return;
+  const lines=['sample_seconds,timestamp,matches,top_similarity,limit_reached'];
+  for(const row of clip.rows)lines.push([row.time.toFixed(3),formatTime(row.time),row.hits.length,row.hits[0].score.toFixed(4),row.hits.length>=25?'yes':'no'].join(','));
+  download(new Blob([lines.join('\r\n')+'\r\n'],{type:'text/csv'}),'spotagain-times.csv')
+}
+$('scrub').oninput=()=>scrub(Number($('scrub').value));
+$('back').onclick=()=>scrub(clip.v.currentTime-1);
+$('next').onclick=()=>scrub(clip.v.currentTime+1);
+$('every').onchange=()=>{clearResults();refresh()};
+$('scan').onclick=scan;
+
+;
+// The anchor contains an image of the public label only. Replacement values
+// and full input images are deliberately absent from the portable rule.
+let byLabel=false,labelRule=null,anchorDraft=null,ruleResults=[],customRule=false;
+let finishedRule=false,revealValues=false,sampleSet=0;
+
+function isResized(h){
+  return !!seed&&!clip&&(h.suggested||h.adaptive||h.w!==seed.w||h.h!==seed.h);
+}
+function forgetRule(){
+  byLabel=false;labelRule=null;anchorDraft=null;ruleResults=[];customRule=false;
+  finishedRule=false;revealValues=false;sampleSet=0;
+  $('anchorPatch').width=1;$('expected').value='1';
+}
+function rulePending(){
+  return !finishedRule&&(!!labelRule||!!anchorDraft)
+}
+function ruleInstructions(){
+  if(!labelRule)return anchorDraft?'Draw the second box around the value on this image.':'Draw the first box around a public label with no private content.';
+  if(finishedRule)return 'These covers have been applied. Use Undo to change them.';
+  return 'Draw to override the proposed boxes for this image. Draw again to add another cover.'
+}
+function labelSamples(batch){
+  const ids=batch?['C-950671','C-641902','C-790488']:['C-927461','C-018750','C-382159'];
+  const titles=batch?['Renewal','First visit','Plan update']:['New request','Plan change','Follow-up'];
+  const rows=batch?[2,0,1]:[0,2,1];
+  const images=ids.map((id,i)=>{
+    const c=blank(720,948),t=ctx(c);t.scale(2,2);
+    const ink='#23253a',gray='#606678';
+    function rect(x,y,w,h,r,fill){t.beginPath();t.roundRect(x,y,w,h,r);t.fillStyle=fill;t.fill()}
+    function text(v,x,y,size,col=ink,bold=500){
+      t.fillStyle=col;t.font=bold+' '+size+'px "Segoe UI", Arial, sans-serif';t.fillText(v,x,y)
+    }
+    const accent=['#4932b1','#086054','#944012'][i];
+    rect(0,0,360,474,0,'white');rect(0,0,360,110,0,['#eeeaff','#e2f6f0','#ffecda'][i]);
+    text('CASE  /  0'+(i+1+batch*3),23,36,12,accent,700);
+    text(titles[i],22,77,24,ink,700);
+    for(let j=0;j<3;j++)rect(310+j*8,29,4,4,2,accent);
+    text('REQUEST DETAILS',23,146,12,gray,700);
+    const fields=[['Channel',['Web','Email','Chat'][i]],['Priority',['Normal','High','Low'][i]],['Status',['Open','Pending','Closed'][i]]];
+    fields.splice(rows[i],0,['Account ID',id]);
+    fields.forEach(([key,val],j)=>{
+      const y=190+j*59;
+      text(key,23,y,16,ink,650);text(val,177,y,16,gray,500);
+      rect(23,y+20,314,1,0,'#ebebf1')
+    });
+    rect(22,414,316,41,10,'#f4f5f9');text('View case history',37,440,14,gray,600);
+    text('→',303,441,17,gray,600);
+    return {name:'case-0'+(i+1+batch*3)+'.png',canvas:c}
+  });
+  return images
+}
+function startLabelSample(){
+  clean();sample=true;byLabel=true;items=labelSamples(0);
+  labelRule={patch:ctx(items[0].canvas).getImageData(40,342,202,54),
+    dx:298,dy:-2,w:264,h:58,color:'#191c29',expected:1};
+  render();runRule()
+}
+function enterLabelMode(){
+  if(byLabel||clip||loading)return;
+  if(sample){startLabelSample();return}
+  deselect();byLabel=true;render();
+  if(labelRule&&!finishedRule)runRule()
+}
+function leaveLabelMode(){
+  if(!byLabel||loading)return;
+  function leave(){
+    if(sample){demo();return}
+    cancelJob();searching=false;byLabel=false;anchorDraft=null;ruleResults=[];
+    revealValues=false;render()
+  }
+  if(customRule&&rulePending()&&!sample){
+    ask('Leave this preview?','Only applied edits will remain on the screenshots. Your completed rule stays in this session. Drafts and manual preview adjustments will be lost.','Switch tool',leave)
+  }else leave()
+}
+function restartRule(){
+  cancelJob();searching=false;anchorDraft=null;ruleResults=[];labelRule=null;
+  customRule=true;finishedRule=false;revealValues=false;
+  $('anchorPatch').width=1;$('expected').value='1';
+  render()
+}
+function setRule(rule){
+  labelRule=rule;anchorDraft=null;customRule=true;finishedRule=false;revealValues=false;
+  ruleResults=[];render();runRule()
+}
+function drawRuleBox(i,box,c){
+  if(searching||loading)return;
+  if(finishedRule){say('Use Undo or Draw new to make another change.');return}
+  if(labelRule){
+    const row=ruleResults[i];
+    if(!row)return;
+    if(!row.manual){row.manual=[];row.skip=false}
+    if(row.manual.length>=labelRule.expected){say('Restore this image to redraw the covers.');return}
+    const x=Math.max(0,box.x-2),y=Math.max(0,box.y-2);
+    row.manual.push({x,y,w:Math.min(c.width,box.x+box.w+2)-x,h:Math.min(c.height,box.y+box.h+2)-y});
+    revealValues=false;showProposals();refresh();return
+  }
+  if(!anchorDraft){
+    if(box.w>2048||box.h>2048||box.w*box.h>300000){say('Select a smaller label.');return}
+    const patch=ctx(c).getImageData(box.x,box.y,box.w,box.h);
+    try{makeMatcher(patch)}catch(e){say(e.message);return}
+    anchorDraft={...box,idx:i,patch};customRule=true;showProposals();refresh();return
+  }
+  if(anchorDraft.idx!==i){say('Draw on the same image as the first box.');return}
+  const r={patch:anchorDraft.patch,dx:box.x-anchorDraft.x,dy:box.y-anchorDraft.y,
+    w:box.w,h:box.h,color:'#191c29',expected:1};
+  try{validateGeometry(r,r.patch.width,r.patch.height);setRule(r)}catch(e){say(e.message)}
+}
+
+function needsCheck(row){
+  return !row.skip&&(row.manual?row.manual.length!==labelRule.expected:row.issues.length>0)
+}
+function exportOmissions(){
+  // A skip applies to every edit on that file, even if another tool was used.
+  // Undoing the rule that skipped it restores eligibility.
+  return new Set(historyStack.flatMap(g=>g.omitted||[]))
+}
+function proposals(row){return row.skip?[]:(row.manual||row.boxes)}
+function ruleEdits(){
+  return ruleResults.flatMap((row,idx)=>proposals(row).map(box=>({
+    ...box,idx,pad:0,style:'ink',color:'#191c29'
+  })))
+}
+
+async function runRule(){
+  if(!byLabel||!labelRule)return;
+  cancelJob();searching=true;finishedRule=false;revealValues=false;ruleResults=[];
+  const current=labelRule;
+  showProposals();refresh();
+  let token;
+  try{
+    token=matcherJob(current.patch);
+    const options=ruleSettings();
+    for(let i=0;i<items.length;i++){
+      const c=$('board').children[i].querySelector('canvas');
+      const found=await token.run(imageOf(c),options);
+      if(token.stop)return;
+      const row=projectRule(current,found,c.width,c.height);
+      ruleResults.push({...row,found});refreshRule()
+    }
+  }catch(e){
+    if(token?.stop)return;
+    ruleResults=items.map(()=>({found:[],boxes:[],issues:['Search unavailable.']}));
+    say(e.message)
+  }
+  cancelJob();searching=false;showProposals();refresh()
+}
+function showProposals(){
+  const board=$('board');
+  for(const d of document.querySelectorAll('.frame')){
+    d.querySelectorAll('.rulebox').forEach(a=>a.remove());
+    const idx=Number(d.dataset.idx),row=ruleResults[idx];
+    function rectangle(box,name){
+      const x=el('span','rulebox '+name);locate(x,box,d.firstChild);d.append(x)
+    }
+    if(anchorDraft?.idx===idx)rectangle(anchorDraft,'anchor');
+    if(searching||finishedRule||!row||row.skip)continue;
+    for(const m of row.found)rectangle(m,'anchor');
+    for(const b of proposals(row))rectangle(b,revealValues?'outlined':'covered')
+  }
+  Array.from(board.children).forEach((card,i)=>{
+    card.querySelector('.rulefoot')?.remove();
+    const count=card.querySelector('.count'),row=ruleResults[i];
+    count.hidden=true;card.classList.remove('problem');
+    if(finishedRule){
+      const applied=historyStack.flat().filter(h=>h.idx===i).length;
+      count.hidden=false;count.textContent=exportOmissions().has(i)?'Excluded':applied?plural(applied,'edit'):'Unchanged';return
+    }
+    if(!row||searching)return;
+    const problem=needsCheck(row),foot=el('div','rulefoot'),status=el('span','',
+      row.skip?'Excluded from export':row.manual?row.manual.length+' of '+labelRule.expected+' manual covers':problem?row.issues.join(' '):plural(row.boxes.length,'cover'));
+    card.classList.toggle('problem',problem);
+    const toggle=btn(row.skip||row.manual?'Restore':'Skip',()=>{
+      if(row.skip||row.manual){row.skip=false;row.manual=null}
+      else row.skip=true;
+      showProposals();refresh()
+    },'link');
+    foot.append(status,toggle);card.append(foot)
+  })
+}
+function refreshRule(){
+  const ready=!!labelRule,p=labelRule?.patch||anchorDraft?.patch;
+  $('anchorCrop').hidden=!p;
+  if(p){
+    const c=$('anchorPatch');c.width=p.width;c.height=p.height;
+    ctx(c).putImageData(p,0,0)
+  }
+  $('anchorGuide').classList.toggle('done',!!p);
+  $('valueGuide').classList.toggle('done',ready);
+  $('expectLabel').hidden=!ready;
+  if(ready&&document.activeElement!==$('expected'))$('expected').value=labelRule.expected;
+  const attention=ruleResults.filter(needsCheck).length,edits=ruleEdits();
+  const canPreview=ready&&!finishedRule&&!searching;
+  $('expected').disabled=searching||loading||finishedRule;
+  $('newRule').disabled=loading;
+  $('importRule').disabled=loading||searching;
+  $('saveRule').disabled=!ready||searching||loading;
+  $('another').hidden=!sample||!ready||customRule;
+  $('another').disabled=loading||searching;
+  $('rerun').hidden=!ready||(!finishedRule&&sample&&!customRule);
+  $('rerun').disabled=loading||searching;
+  $('rerun').textContent=sample?'Open screenshots':'Run on new files';
+  $('reveal').hidden=$('approve').hidden=!canPreview;
+  $('reveal').textContent=revealValues?'Show covers':'Show original values';
+  $('approve').disabled=loading||!edits.length||!!attention;
+  $('approve').textContent=attention?'Resolve '+plural(attention,'image'):'Review '+plural(edits.length,'cover');
+  $('export').disabled=loading||searching||!exportableIds().length||rulePending();
+  $('ruleSummary').textContent=searching?'Searching '+ruleResults.length+' / '+items.length:
+    finishedRule?'Covers applied':ready?plural(edits.length,'cover')+(attention?' · '+plural(attention,'warning'):' ready for review'):
+    anchorDraft?'Now draw the cover':'Draw a box to start';
+  $('ruleHint').textContent=searching?'Matching the label across your batch.':finishedRule?
+    'Review the edited images before saving. You can keep the rule for another batch.':!ready?
+    ruleInstructions():attention?'Draw the expected number of covers or skip the image. The first box replaces all proposals for that image.':
+    'Purple outlines mark labels. Draw on an image to replace its proposals with manual covers.';
+}
+function saveCurrentRule(){
+  if(!labelRule)return;
+  const r=exportRule(labelRule);
+  const m=modal('Check the label before saving');
+  const cropped=el('img','savedAnchor');cropped.src=r.anchor;cropped.alt='The exact crop to be saved';
+  m.append(el('p','','This file includes the highlighted label pixels and the cover position. It excludes the separate value box and the rest of the screenshot.'),
+    cropped,el('p','','Check this crop for private content. Anyone with the rule can view it. Only save a public label. Manual adjustments and skipped images apply to this batch only.'),
+    line(btn('Cancel',closeModal),btn('Save JSON',()=>{
+      download(new Blob([JSON.stringify(r)],{type:'application/json'}),'label.spotagain.json');closeModal()
+    },'primary')))
+}
+async function readRule(f){
+  if(!f||loading||searching)return;
+  loading=true;refresh();
+  try{
+    if(f.size>2100000)throw Error('Rule exceeds 2.1 MB.');
+    const r=await loadRule(JSON.parse(await f.text()));
+    makeMatcher(r.patch);setRule(r)
+  }catch(e){say('Could not load this rule. Choose a SpotAgain JSON file.')}
+  finally{loading=false;refresh()}
+}
+function ruleReview(){
+  if(searching||loading||finishedRule||ruleResults.some(needsCheck))return;
+  const edits=ruleEdits();if(!edits.length)return;
+  const m=modal('Review proposed covers',true);
+  const skipped=ruleResults.filter(r=>r.skip).length;
+  m.append(el('p','','Compare the original with the proposed result. Check for exposed characters on both sides. '+
+    (skipped?plural(skipped,'image')+' excluded from export, including prior edits. Undo this rule to restore them.':'')));
+  const gallery=el('div','contact');
+  for(let idx=0;idx<items.length;idx++){
+    const boxes=edits.filter(h=>h.idx===idx);
+    if(!boxes.length)continue;
+    const original=$('board').children[idx].querySelector('canvas');
+    const after=still(idx);paintCovers(ctx(after),boxes);
+    for(const h of boxes){
+      const l=Math.max(0,h.x-Math.max(45,h.w*.32)),t=Math.max(0,h.y-Math.max(12,h.h*.4));
+      const w=Math.min(original.width-l,h.x+h.w+Math.max(45,h.w*.32)-l);
+      const height=Math.min(original.height-t,h.y+h.h+Math.max(12,h.h*.4)-t);
+      const row=el('div','pair');
+      row.append(el('span','',items[idx].name));
+      for(const source of [original,after]){
+        const factor=Math.min(1,520/w,120/height);
+        const c=blank(Math.max(1,Math.round(w*factor)),Math.max(1,Math.round(height*factor)));
+        ctx(c).drawImage(source,l,t,w,height,0,0,c.width,c.height);row.append(c)
+      }
+      row.append(btn('Adjust',()=>{closeModal();revealValues=true;refresh();showProposals();enlarge(idx)},'link'));
+      gallery.append(row)
+    }
+    after.width=1
+  }
+  m.append(gallery,line(btn('Back',closeModal),btn('Apply '+plural(edits.length,'cover'),()=>{
+    closeModal();
+    edits.omitted=ruleResults.map((row,i)=>row.skip?i:-1).filter(i=>i>=0);
+    edits.labelRule=labelRule;
+    historyStack.push(edits);finishedRule=true;ruleResults=[];revealValues=false;
+    render();say('Covers applied. Export to review the full images.')
+  },'primary')))
+}
+$('labelMode').onclick=enterLabelMode;
+$('copiesMode').onclick=leaveLabelMode;
+$('newRule').onclick=restartRule;
+$('expected').onchange=()=>{
+  const n=Number($('expected').value);
+  if(!labelRule||searching)return;
+  if(!Number.isInteger(n)||n<1||n>50){$('expected').value=labelRule.expected;return}
+  labelRule.expected=n;customRule=true;runRule()
+};
+$('reveal').onclick=()=>{revealValues=!revealValues;refreshRule();showProposals()};
+$('saveRule').onclick=saveCurrentRule;
+$('importRule').onclick=()=>$('ruleFile').click();
+$('ruleFile').onchange=()=>{const f=$('ruleFile').files[0];$('ruleFile').value='';readRule(f)};
+$('approve').onclick=ruleReview;
+$('another').onclick=()=>{
+  sampleSet=1-sampleSet;items=labelSamples(sampleSet);
+  historyStack=[];finishedRule=false;revealValues=false;ruleResults=[];
+  render();runRule()
+};
+$('rerun').onclick=()=>browse(false);
+
+;
+// Inspect enlarged resized candidates together instead of hunting for small
+// labels across dozens of screenshots. Nothing changes until confirmation.
+function reviewSizes(extraCandidates=null){
+  const candidates=extraCandidates||hits.filter(h=>!h.off&&isResized(h));
+  const chosen=hits.filter(h=>!h.off).length;
+  const m=modal(extraCandidates?'Review possible misses':'Check resized matches',true);
+  const sample=el('div','sizeSource');
+  const patch=blank(seed.w,seed.h);
+  ctx(patch).putImageData(seed.patch,0,0);
+  sample.append(el('strong','','Selected detail'),patch);
+  const list=el('div','sizeList'),ignored=new Set(extraCandidates||[]);
+  const submit=btn('',()=>{
+    if(extraCandidates){
+      for(const h of candidates)if(!ignored.has(h)){h.off=false;hits.push(h)}
+      closeModal();extra='Added '+plural(candidates.length-ignored.size,'match')+' for review.';markers();refresh();return
+    }
+    for(const h of ignored){h.off=true;seed.excluded.push(h)}
+    closeModal();markers();refresh();applySelected()
+  },'primary');
+  function redraw(){
+    if(extraCandidates){
+      const n=candidates.length-ignored.size;
+      submit.textContent='Include '+plural(n,'match');submit.disabled=!n;return
+    }
+    const count=chosen-ignored.size;
+    submit.textContent='Replace '+plural(count,'match');
+    submit.disabled=count===0;
+  }
+  const perPage=18;
+  let start=0;
+  const label=el('span','pageCount');
+  const prev=btn('Previous',()=>{ start-=perPage;show() });
+  const next=btn('Next',()=>{ start+=perPage;show() });
+  function show(){
+    list.replaceChildren();list.scrollTop=0;
+    for(const h of candidates.slice(start,start+perPage)){
+      const base=$('board').children[h.idx].querySelector('canvas');
+      const s=Math.min(4,420/h.w,96/h.h);
+      const c=blank(Math.max(1,Math.round(h.w*s)),Math.max(1,Math.round(h.h*s)));
+      ctx(c).drawImage(base,h.x,h.y,h.w,h.h,0,0,c.width,c.height);
+      const control=el('input');control.type='checkbox';control.checked=!ignored.has(h);
+      const text=el('span','',items[h.idx].name);
+      control.onchange=()=>{
+        if(control.checked)ignored.delete(h);else ignored.add(h);
+        redraw()
+      };
+      const entry=el('label');entry.append(c,control,text);
+      list.append(entry)
+    }
+    const end=Math.min(start+perPage,candidates.length);
+    label.textContent=(start+1)+'–'+end+' of '+candidates.length;
+    prev.disabled=start===0;next.disabled=end===candidates.length;
+    label.hidden=prev.hidden=next.hidden=candidates.length<=perPage;
+  }
+  const standard=chosen-candidates.length;
+  m.append(sample,el('p','',extraCandidates?'Looser matches can be wrong. Select only the correct crops to add them to the current selection.':plural(candidates.length,'suggestion')+' to compare. Uncheck any lookalikes. '+
+    (standard?standard+' other '+(standard===1?'match':'matches')+' already selected.':'')),list,
+    line(prev,label,next,btn('Back',closeModal),submit));
+  redraw();show()
+}
+
+// A second pass is limited to images with zero detections. None of the
+// lower-confidence suggestions is accepted without a deliberate click.
+function unmatchedImages(){
+  const found=new Set(hits.map(h=>h.idx));
+  return items.map((item,i)=>i).filter(i=>!found.has(i))
+}
+$('checkMore').onclick=async()=>{
+  if(!seed||loading||searching||clip||byLabel)return;
+  const candidates=[],missing=unmatchedImages();
+  searching=true;extra='Checking unmatched images with a looser setting.';refresh();
+  let token;
+  try{
+    token=matcherJob(seed.patch);
+    for(const idx of missing){
+      const frame=$('board').children[idx].querySelector('canvas');
+      const found=await token.run(imageOf(frame),{...settings(),threshold:.73});
+      if(token.stop)return;
+      for(const hit of found)candidates.push({...hit,idx,suggested:true,off:true})
+    }
+  }catch(e){
+    if(token?.stop)return;
+    extra=e.message;cancelJob();searching=false;refresh();return
+  }
+  cancelJob();searching=false;extra='';refresh();
+  if(!candidates.length){say('No more matches found. Review these images manually.');return}
+  reviewSizes(candidates)
+};
+
+;
+// Load only selected local data. Re-encode on export and never carry source filenames across.
+async function decode(file){
+  if(!/^image\/(png|jpeg|webp)$/i.test(file.type)||file.size>36*1024*1024)throw Error('Use PNG, JPG or WebP files up to 36 MB each.');
+  const url=URL.createObjectURL(file),im=new Image();
+  try{
+    im.src=url;await im.decode();
+    const w=im.naturalWidth,h=im.naturalHeight;
+    if(!w||!h||w*h>18000000||Math.max(w,h)>16000)throw Error('Each image must be under 18 megapixels and 16,000 px per side.');
+    const c=blank(w,h),t=ctx(c);t.fillStyle='white';t.fillRect(0,0,w,h);t.drawImage(im,0,0);return c
+  }finally{URL.revokeObjectURL(url)}
+}
+function clean(){
+  forgetRule();
+  cancelJob();disposeVideo();items=[];hits=[];seed=null;single=false;extra='';historyStack=[];searching=false;sample=false;
+  stamp=null;$('swap').textContent='Choose replacement image';$('label').value='Guest 01';style='label';color='#5241c9';
+  $('needle').width=1;$('scales').checked=true;$('threshold').value='0.88';$('tuning').open=false;
+  editStyle()
+}
+function demo(){
+  clean();sample=true;items=examples();render();choose(0,sampleBox,items[0].canvas)
+}
+function reset(){
+  if((!sample&&(historyStack.length||items.length||clip)) || (byLabel&&customRule))ask('Return to the sample?','This clears your local session, including any unsaved edits. Your original files stay unchanged.','Clear session',demo);
+  else demo()
+}
+async function ingest(files,append=false,confirmed=false){
+  if(loading||!files.length||$('modal').open)return;
+  const hasVideo=files.some(f=>f.type.startsWith('video/'));
+  if(hasVideo&&files.length!==1){say('Choose one recording or a set of screenshots.');return}
+  const keep=append&&!sample&&!clip&&!hasVideo;
+  if(!confirmed&&!keep&&!sample&&(historyStack.length||clip||items.length)){
+    ask('Start a new session?','Opening new files replaces this session. Export any edits you want to keep first.','Open files',()=>ingest(files,append,true));return
+  }
+  loading=true;refresh();
+  try{
+    if(hasVideo){await loadVideo(files[0]);$('scales').checked=false;return}
+    const next=keep?items.slice():[];
+    let pixels=next.reduce((n,f)=>n+f.canvas.width*f.canvas.height,0);
+    if(next.length+files.length>60)throw Error('Choose up to 60 screenshots at a time.');
+    for(const f of files){
+      const canvas=await decode(f);pixels+=canvas.width*canvas.height;
+      if(pixels>40000000)throw Error('Use a smaller batch, up to 40 megapixels total.');
+      next.push({name:f.name||'Pasted image',canvas})
+    }
+    const ruleMode=byLabel, savedRule=sample&&!customRule?null:labelRule, savedCustom=customRule;
+    if(!keep)clean();else cancelJob();
+    items=next;
+    if(ruleMode){
+      byLabel=true;labelRule=savedRule;customRule=savedCustom;
+      if(!keep)anchorDraft=null;
+      ruleResults=[];finishedRule=false;revealValues=false;
+      render();if(labelRule)runRule();
+      say('Loaded '+plural(items.length,'image')+'. '+(labelRule?'Checking the active rule.':'Draw around the label.'))
+    }else{
+      render();if(keep&&seed)search();
+      say('Loaded '+plural(items.length,'image')+'. Drag around a detail to start.')
+    }
+  }catch(e){say(e.message||'Unable to read the selected file.')}
+  finally{loading=false;refresh()}
+}
+let appendNext=false;
+function browse(add=false,movie=false){
+  appendNext=add;$('files').accept=movie?'video/*':'image/png,image/jpeg,image/webp,video/*';$('files').multiple=!movie;$('files').click()
+}
+$('files').onchange=()=>{const f=Array.from($('files').files);$('files').value='';ingest(f,appendNext)};
+$('open').onclick=()=>browse();$('add').onclick=()=>browse(true);$('movie').onclick=()=>browse(false,true);
+$('reset').onclick=reset;$('swap').onclick=()=>$('replacement').click();
+$('replacement').onchange=async()=>{
+  const f=$('replacement').files[0];$('replacement').value='';if(!f||loading)return;
+  loading=true;refresh();
+  try{const c=await decode(f);if(c.width*c.height>4000000)throw Error('Choose a replacement under 4 megapixels.');stamp=c;$('swap').textContent='Image ready · Change'}
+  catch(e){say(e.message)}
+  finally{loading=false;refresh()}
+};
+document.addEventListener('paste',e=>{
+  if($('modal').open)return;
+  if(e.clipboardData?.files.length){e.preventDefault();ingest(Array.from(e.clipboardData.files),true)}
+});
+document.addEventListener('dragover',e=>{e.preventDefault();if(!$('modal').open)$('drag').hidden=false});
+document.addEventListener('dragleave',e=>{if(!e.relatedTarget)$('drag').hidden=true});
+document.addEventListener('drop',e=>{e.preventDefault();$('drag').hidden=true;ingest(Array.from(e.dataTransfer.files),true)});
+document.addEventListener('keydown',e=>{
+  if($('modal').open||['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName))return;
+  if(e.key==='Escape'&&!byLabel&&!clip?.running)deselect();
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&!$('undo').disabled){e.preventDefault();$('undo').click()}
+});
+function exportableIds(){
+  const skip=exportOmissions();
+  return [...new Set(historyStack.flat().map(h=>h.idx))].filter(i=>!skip.has(i)).sort((a,b)=>a-b)
+}
+function review(){
+  if(clip){saveCSV();return}
+  if(byLabel&&rulePending()){say('Review or clear the label rule before exporting.');return}
+  if(seed&&hits.some(h=>!h.off)){
+    ask('Selection still pending','Your highlighted selection has not been applied. Cancel to replace it, or discard this selection and review your previous edits.','Discard selection',()=>{deselect();review()});return
+  }
+  const ids=exportableIds();if(!ids.length)return;
+  let pos=0;const m=modal('Review export',true),view=el('div','viewer'),title=el('p'),note=el('p');
+  note.textContent='Only edited images will be saved. Check for missed details before sharing.'+ (exportOmissions().size?' Skipped images excluded from export: '+[...exportOmissions()].map(i=>items[i].name).join(', ')+'.':'');
+  const back=btn('Previous',()=>show(pos-1)),forward=btn('Next',()=>show(pos+1));
+  let full=false;
+  const zoom=btn('Actual size',()=>{full=!full;zoom.textContent=full?'Fit':'Actual size';size()});
+  const save=btn(ids.length===1?'Save PNG':'Save '+ids.length+' PNGs as ZIP',async()=>{
+    save.disabled=true;save.textContent='Preparing…';loading=true;refresh();
+    try{
+      const out=[];
+      for(const i of ids){
+        const copy=still(i);
+        out.push(await new Promise((res,rej)=>copy.toBlob(blob=>blob?res(blob):rej(Error('Unable to create a PNG.')),'image/png')));copy.width=1
+      }
+      if(!$('modal').open||!save.isConnected)return;
+      const bundle=out.length===1?out[0]:await packPngs(out);
+      if(!$('modal').open||!save.isConnected)return;
+      download(bundle,out.length===1?'spotagain.png':'spotagain.zip');closeModal()
+    }catch(e){closeModal();say(e.message)}
+    finally{loading=false;refresh()}
+  },'primary');
+  function size(){const c=view.firstChild;c.style.maxWidth=full?'none':'100%';c.style.maxHeight=full?'none':'52dvh';c.style.width='auto';c.style.height='auto'}
+  function show(n){pos=n;title.textContent=(pos+1)+' / '+ids.length+'  ·  '+items[ids[n]].name;view.replaceChildren(still(ids[n]));size();back.disabled=!n;forward.disabled=n===ids.length-1}
+  if(ids.length===1)back.hidden=forward.hidden=true;
+  m.append(note,title,view,line(zoom,back,forward,save));show(0)
+}
+$('export').onclick=review;
+$('help').onclick=()=>{
+  const m=modal('How to use SpotAgain');
+  for(const s of [
+    'Try the sample first. Six copies of the same badge are selected. Click Replace, then Undo to see the difference.',
+    'Open screenshots or drop or paste them here. Drag tightly around a repeated detail. On a phone, tap an image to enlarge it first. Tap a highlighted box to exclude or restore it.',
+    'Cover, label or swap the matches. Review resized suggestions in amber and remove any lookalikes. Choose This box only to fix a missed area. Apply more edits as needed, then export just the edited images as fresh PNGs. Transparent backgrounds become white.',
+    'Hide by label finds a constant field title like Account ID. Draw one box around the label, then another around the space to cover. Check each result. Draw on any incorrect image to override its proposed covers. Skipped images are left out of export, even if edited before.',
+    'Save rule stores the label crop and geometry in a local JSON file. Inspect that crop first. After opening new screenshots, Load rule reuses it. Reset clears the active rule.',
+    'For a recording, pause on an example with the slider, draw a box and search. Jump to a time range or export CSV. The video stays unchanged.',
+    'This compares pixels. It cannot read names, recognize people or guarantee removal. Review each image, especially if the size, font or background changes. Use stills for image batches. Up to 60 images and 40 megapixels per batch.',
+    'Nothing is uploaded or saved automatically. Reset clears the session. Closing the page discards unsaved edits.'
+  ])m.append(el('p','',s));
+  m.append(btn('Got it',closeModal,'primary wide'))
+};
+demo();
+</script>
+</body></html>

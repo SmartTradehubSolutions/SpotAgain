@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; worker-src blob:; media-src blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>SpotAgain · Visual find &amp; replace</title>
+<meta name="description" content="Find and replace across screenshots. Hide different values beside the same label, review the results and export PNGs. Try it with fictional data.">
+<style>/*CSS*/</style>
+</head><body>
+<header><div class="width">
+<div class="brand"><svg width="33" height="33" viewBox="0 0 36 36" fill="none" aria-hidden="true"><rect width="36" height="36" fill="#5843e6" rx="10"/><path d="M8 15V9Q8 8 9 8H15M21 8H27Q28 8 28 9V15M8 21V27Q8 28 9 28H15M21 28H27Q28 28 28 27V21" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><circle cx="18" cy="18" r="5" fill="#dfff92"/></svg>SpotAgain</div>
+<span class="local"><i data-i="lock"></i> On this device</span>
+<div class="grow"></div>
+<a class="repo" target="_blank" rel="noopener noreferrer" href="https://github.com/SmartTradehubSolutions/SpotAgain">GitHub ↗</a>
+<button id="help" class="plain"><i data-i="help"></i><span>How to use</span></button>
+<button id="open"><i data-i="plus"></i>Open files</button>
+<button id="export" class="dark"><i data-i="save"></i><span id="exportLabel">Export</span></button>
+</div></header>
+<input type="file" id="files" accept="image/png,image/jpeg,image/webp,video/*" multiple hidden>
+<input type="file" id="replacement" accept="image/png,image/jpeg,image/webp" hidden>
+<main class="width">
+<nav id="modes" aria-label="Screenshot tool">
+<button id="copiesMode" aria-pressed="true">Find &amp; replace</button>
+<button id="labelMode" aria-pressed="false">Hide by label</button>
+</nav>
+<section class="intro"><h1 id="headline">Find &amp; replace for screenshots</h1>
+<p id="subline">Draw around a name, avatar or logo once. Find copies across your images, even when they move.</p>
+</section>
+<div class="layout">
+<div class="left">
+<div class="bar">
+<strong id="total"></strong><span class="chip" id="sample">Sample</span>
+<div class="grow"></div>
+<button id="undo" class="plain" disabled><i data-i="undo"></i>Undo</button>
+<button id="reset" class="plain" title="Return to the sample screenshots"><i data-i="reset"></i><span>Reset</span></button>
+</div>
+<div id="board"></div>
+<section id="film" hidden>
+<div id="vstage"></div><div class="vcontrols"><button id="back" title="Back one second">−1s</button><input type="range" step=".01" value="0" id="scrub" aria-label="Video position"><button id="next" title="Forward one second">+1s</button><output id="clock"></output></div>
+<div id="seekbar"></div><div id="clips"></div>
+</section>
+<div id="drop"><i data-i="file"></i><span><button id="add" class="link">Drop or add screenshots</button> <span id="pasteHint">· Paste with <kbd id="pasteKey">Ctrl V</kbd></span> · <button class="link" id="movie">Find timestamps in a video</button></span></div>
+</div>
+<aside>
+<div class="sidepart" id="findPanel">
+<div class="line"><strong>Find</strong><div class="grow"></div><button class="link" id="clear">Clear selection</button></div>
+<div id="crop"><canvas id="needle"></canvas><span id="prompt">Drag a box on any screenshot</span></div>
+<div id="summary" aria-live="polite"></div>
+<p id="tip"></p>
+<button class="link" id="checkMore" hidden>Check for missed matches</button>
+<div class="line" id="modeRow">
+<div class="seg"><button id="many" aria-pressed="true">Find copies</button><button id="single" aria-pressed="false">This box only</button></div></div>
+<details id="tuning">
+<summary>Search options</summary>
+<label>Match <select id="threshold"><option value="0.97">Strict</option><option value="0.88" selected>Balanced</option><option value="0.73">Loose</option></select></label>
+<label><input type="checkbox" id="scales" checked> <span id="sizeOption">Look for resized copies</span></label>
+</details>
+</div>
+<div class="sidepart" id="tools">
+<strong>Replace with</strong>
+<div id="styles" class="seg"><button data-style="ink" aria-pressed="false">Cover</button><button data-style="label" aria-pressed="true">Label</button><button data-style="image" aria-pressed="false">Image</button></div>
+<input type="text" aria-label="Replacement text" id="label" value="Guest 01" maxlength="70" dir="auto" placeholder="Enter a label">
+<button id="swap" hidden>Choose replacement image</button>
+<div id="colors" class="line"></div>
+<button class="primary wide" id="apply" disabled>Replace matches</button>
+<p id="reviewText">Check each image before sharing. Changes in font, zoom or cropping can hide a match.</p>
+</div>
+<div id="labelPanel" hidden>
+  <div class="sidepart">
+    <div class="line"><strong>Label rule</strong><div class="grow"></div><button id="newRule" class="link">Draw new</button></div>
+    <div class="guide" id="anchorGuide">
+      <span>1</span><div><b>Select a public label</b><p>Draw around a fixed title, such as Account ID. Leave out the value.</p></div>
+    </div>
+    <div id="anchorCrop" hidden><canvas id="anchorPatch"></canvas></div>
+    <div class="guide" id="valueGuide">
+      <span>2</span><div><b>Select the area to hide</b><p>On the same screenshot, allow room for longer values.</p></div>
+    </div>
+    <label id="expectLabel" hidden>Labels per image <input id="expected" type="number" min="1" max="50" step="1" value="1" aria-label="Expected labels per image"></label>
+    <div class="line rulefiles"><button id="importRule">Load rule</button><button id="saveRule">Save rule</button></div>
+    <input type="file" id="ruleFile" accept=".json,application/json" hidden>
+  </div>
+  <div class="sidepart">
+    <div id="ruleSummary" role="status"></div>
+    <p id="ruleHint"></p>
+    <button id="reveal" class="wide">Show original values</button>
+    <button id="approve" class="wide primary">Review covers</button>
+    <button id="another" class="wide" hidden>Try another sample batch</button>
+    <button id="rerun" class="wide" hidden>Run on new files</button>
+    <p>Check each result. A longer value or a change in spacing can leave text visible.</p>
+  </div>
+</div>
+<div id="vtools" class="sidepart" hidden>
+<strong>Search the recording</strong><label>Sample every <select id="every"><option value=".25">0.25s</option><option value=".5">0.5s</option><option value="1" selected>1s</option><option value="2">2s</option><option value="5">5s</option><option value="10">10s</option><option value="30">30s</option></select></label>
+<button class="primary wide" id="scan" disabled>Find timestamps</button>
+<p>Up to 25 matches per sampled frame. Short appearances can be missed. Export saves timestamps as CSV.</p></div>
+</aside></div>
+<footer><span>SpotAgain &nbsp;·&nbsp; v0.2.1</span><a target="_blank" rel="noopener noreferrer" href="https://github.com/SmartTradehubSolutions/SpotAgain/issues/new?template=feedback.md">Give feedback on GitHub ↗</a><span>No uploads, accounts or tracking</span></footer>
+</main>
+<dialog id="modal"><div class="bar"><strong id="modalTitle"></strong><div class="grow"></div><button id="close" class="plain" aria-label="Close"><i data-i="x"></i></button></div><div id="body"></div></dialog>
+<div id="toast" role="status" hidden></div>
+<div id="drag" hidden>Drop screenshots or one recording</div>
+<noscript>Enable JavaScript to run the editor locally.</noscript>
+<script>'use strict';
+/*JS*/</script>
+</body></html>

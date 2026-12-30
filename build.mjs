@@ -1,0 +1,10 @@
+import {readFileSync, writeFileSync} from "node:fs";
+import {fileURLToPath} from "node:url";
+import {dirname,join} from "node:path";
+const root=dirname(fileURLToPath(import.meta.url));
+const read=name=>readFileSync(join(root,'src',name),'utf8').replace(/\r\n/g,'\n');
+const js=['matcher','rule','output','samples','app','video','bylabel','compare','io'].map(name=>read(name+'.js')).join('\n;\n');
+if(/<\/script/i.test(js)) throw Error('Invalid inline script');
+const html=read('shell.html').replace('/*CSS*/',()=>read('style.css')+'\n'+read('bylabel.css')).replace('/*JS*/',()=>js);
+writeFileSync(join(root,'index.html'),html);
+console.log('Built index.html ('+Buffer.byteLength(html)+' bytes)');
