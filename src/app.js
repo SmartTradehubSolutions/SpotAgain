@@ -19,11 +19,17 @@ function imageOf(c){return ctx(c).getImageData(0,0,c.width,c.height)}
 function plural(n,label){return n+' '+label+(n===1?'':label==='match'?'es':'s')}
 function line(...kids){const l=el('div','line');l.append(...kids);return l}
 let fade;
+function clearToast(){
+  clearTimeout(fade);$('toast').hidden=true;$('dialogNotice').hidden=true
+}
 function say(msg){
-  clearTimeout(fade);$('toast').textContent=msg;$('toast').hidden=false;
-  fade=setTimeout(()=>$('toast').hidden=true,4200)
+  clearToast();
+  const notice=$($('modal').open?'dialogNotice':'toast');
+  notice.textContent=msg;notice.hidden=false;
+  fade=setTimeout(clearToast,4200)
 }
 function modal(title,big=false){
+  clearToast();
   $('modalTitle').textContent=title;$('modal').className=big?'big':'';
   $('body').replaceChildren();if(!$('modal').open)$('modal').showModal();return $('body')
 }
@@ -62,6 +68,7 @@ function matcherJob(patch){
 function settings(){return {threshold:Number($('threshold').value)||.88,scales:$('scales').checked?[1,.75,.8,1.25,1.5]:[1],adaptive:!clip&&$('scales').checked,limit:100}}
 let items=[],sample=false,historyStack=[],hits=[],seed=null,single=false,searching=false,loading=false;
 let style='label',color='#5241c9',stamp=null,extra='',clip=null;
+let clearedSelection=null;
 function still(i){
   const c=items[i].canvas,copy=blank(c.width,c.height),t=ctx(copy);
   t.drawImage(c,0,0);
@@ -107,13 +114,14 @@ function mountFrame(i,canvas,large=false){
     }
     if(!start)return;canvas.onpointermove(e);start=null;draw.remove();
     if(box.w<4||box.h<4){if(!large&&!clip)enlarge(i);else say('Drag a larger rectangle to select the detail.');return}
-    if($('modal').open)closeModal();
+    if($('modal').open&&!(large&&byLabel&&labelRule&&!finishedRule))closeModal();
     choose(i,box,canvas);
   };
   return d
 }
 function choose(i,box,c){
   if(byLabel)return drawRuleBox(i,box,c);
+  clearedSelection=null;
   if(box.w*box.h>2200000&&!single){say('Choose a smaller detail or use This box only.');return}
   seed={...box,idx:i,excluded:[],patch:ctx(c).getImageData(box.x,box.y,box.w,box.h)};
   drawCrop(seed.patch);
@@ -136,7 +144,9 @@ function markers(){
         h.off=!h.off;
         if(h.off)seed.excluded.push(h);
         else seed.excluded=seed.excluded.filter(a=>!sameHit(a,h));
-        markers();refresh()
+        const focused=document.activeElement===b;
+        markers();refresh();
+        if(focused)d.querySelectorAll('.hit')[mine.indexOf(h)]?.focus({preventScroll:true})
       },'hit'+(h.off?' off':'')+(isResized(h)?' resized':''));
       if(clip){b.disabled=true;b.style.pointerEvents='none'}
       b.title=clip?'Selected area':(h.off?'Include':'Exclude')+' this match';
@@ -151,6 +161,7 @@ function markers(){
   })
 }
 function render(){
+  clearedSelection=null;
   const board=$('board');board.replaceChildren();board.hidden=!!clip;$('film').hidden=!clip;
   $('sample').hidden=!sample;$('tools').hidden=!!clip;$('modeRow').hidden=!!clip;$('vtools').hidden=!clip;
   $('undo').hidden=!!clip;$('drop').hidden=!!clip;$('exportLabel').textContent=clip?'CSV':'Export';
@@ -170,10 +181,13 @@ function render(){
     $('subline').textContent='Find a public label and cover the space beside it, even when the label moves. Review before exporting.';
   }
   if(items.length<3)board.dataset.cols=items.length;else delete board.dataset.cols;
+  const omitted=exportOmissions();
   items.forEach((item,i)=>{
     const card=el('div','card'),foot=el('div','cardfoot'),z=btn('',()=>enlarge(i),'plain');
     z.innerHTML=icon('zoom');z.title='Enlarge image '+(i+1);z.setAttribute('aria-label',z.title);
-    foot.append(el('span','fname',item.name),el('span','count'),z);card.append(mountFrame(i,still(i)),foot);board.append(card);
+    foot.append(el('span','fname',item.name),el('span','count'),z);card.append(mountFrame(i,still(i)),foot);
+    if(omitted.has(i))card.append(el('div','excludedNote','Excluded from export, including later edits.'));
+    board.append(card)
   });
   markers();refresh()
 }
@@ -181,17 +195,39 @@ function enlarge(i){
   const m=modal(items[i].name,true),view=el('div','viewer'),c=still(i),d=mountFrame(i,c,true);
   let fit=d.style.width;view.append(d);
   const zoom=btn('Actual size',()=>{const on=zoom.textContent==='Actual size';d.style.maxWidth=on?'none':'100%';d.style.width=on?c.width+'px':fit;zoom.textContent=on?'Fit':'Actual size'});
-  m.append(el('p','',byLabel?ruleInstructions():'Drag around a detail to select it. Click a highlighted match to include or exclude it.'),view,line(zoom,btn('Done',closeModal,'dark')));markers()
+  const hint=el('p','',byLabel?ruleInstructions():'Drag around a detail to select it. Click a highlighted match to include or exclude it.');
+  hint.id='enlargeHint';
+  const actions=line(zoom);
+  if(byLabel&&labelRule&&!finishedRule){
+    const undoBox=btn('Remove last box',()=>{
+      const row=ruleResults[i];
+      if(!row?.manual?.length)return;
+      row.manual.pop();if(!row.manual.length)row.manual=null;
+      showProposals();refresh()
+    });
+    undoBox.id='undoBox';actions.append(undoBox)
+  }
+  actions.append(btn('Done',closeModal,'dark'));m.append(hint,view,actions);markers()
 }
 function refresh(){
   const active=hits.filter(h=>!h.off),n=active.length,groups=new Set(active.map(h=>h.idx)).size;
   $('needle').hidden=!seed;$('prompt').hidden=!!seed;$('clear').hidden=!seed;
   $('prompt').textContent=clip?'Draw a box on the frame':'Drag a box on any screenshot';
   $('summary').textContent=searching?'Searching…':seed?plural(n,'match')+' in '+plural(groups,'image'):historyStack.length?plural(historyStack.flat().length,'edit')+' applied':'';
+  const excluded=exportOmissions().size;
+  if(excluded)$('summary').textContent+=' · '+plural(excluded,'image')+' excluded from export';
   $('tip').textContent=extra||(searching?'Comparing pixels on this device.':!seed?'Use a close crop to avoid unrelated details.':single?'Only the selected area will change.':'Click a highlight to exclude it. Click again to include it.');
   $('apply').textContent=searching?'Searching…':n?(active.some(isResized)?'Review & replace':'Replace '+plural(n,'match')):'Replace matches';
   $('apply').disabled=loading||searching||!n||(style==='label'&&!$('label').value.trim())||(style==='image'&&!stamp);
-  $('undo').disabled=loading||!historyStack.length;
+  $('undo').disabled=loading||(!historyStack.length&&!clearedSelection);
+  $('undo').title=clearedSelection?'Restore selection':'Undo last edit';
+  $('sizeWarning').hidden=true;
+  if(n&&style==='label'&&!byLabel&&!clip&&$('label').value.trim()){
+    const measure=ctx($('needle'));
+    measure.font='600 11px system-ui, sans-serif';
+    const width=measure.measureText($('label').value.trim()).width;
+    $('sizeWarning').hidden=!active.some(h=>h.w*.92<width||h.h*.59<11)
+  }
   $('export').disabled=loading||searching||!exportableIds().length;
   $('open').disabled=loading;$('reset').disabled=loading;
   $('tuning').hidden=single&&!clip;
@@ -206,9 +242,17 @@ function refresh(){
   else for(const k of ['scales','threshold','clear'])$(k).disabled=false
 }
 function deselect(){
+  clearedSelection=null;
   cancelJob();hits=[];seed=null;extra='';searching=false;
   if(clip)clearResults();
   $('needle').width=1;markers();refresh()
+}
+function clearSelection(){
+  if(clip){deselect();return}
+  if(!seed||byLabel||loading)return;
+  const previous={seed,hits,extra,searching,single,threshold:$('threshold').value,scales:$('scales').checked};
+  deselect();clearedSelection=previous;refresh();
+  $('undo').focus({preventScroll:true});say('Selection cleared. Undo to restore it.')
 }
 async function search(){
   cancelJob();searching=false;
@@ -263,13 +307,51 @@ $('apply').onclick=()=>{
 function applySelected(){
   const changes=hits.filter(h=>!h.off).map(h=>({...h,style,color,label:$('label').value.trim(),image:style==='image'?stamp:null,pad:isResized(h)?3:1}));
   if(!changes.length||searching||loading)return;
+  // Keep the actual match decisions, including optional and excluded hits.
+  // Recreate the crop from the prior edits on Undo instead of storing pixels.
+  const {idx,x,y,w,h,excluded}=seed;
+  changes.selection={box:{idx,x,y,w,h,excluded},hits,single,extra,
+    threshold:$('threshold').value,scales:$('scales').checked};
   historyStack.push(changes);deselect();render();
+  $('undo').focus({preventScroll:true});
   say(plural(changes.length,'match')+' replaced. Review before exporting.')
 };
-$('undo').onclick=()=>{
+function restoreSelection(group){
+  byLabel=false;anchorDraft=null;ruleResults=[];revealValues=false;
+  const saved=group.selection,edit=group[0];
+  seed=saved.box;hits=saved.hits;single=saved.single;extra=saved.extra;
+  $('threshold').value=saved.threshold;$('scales').checked=saved.scales;
+  style=edit.style;color=edit.color;$('label').value=edit.label;
+  if(style==='image')stamp=edit.image;
+  render();
+  const canvas=$('board').children[seed.idx].querySelector('canvas');
+  seed.patch=ctx(canvas).getImageData(seed.x,seed.y,seed.w,seed.h);
+  drawCrop(seed.patch);editStyle();
+  $('apply').focus({preventScroll:true});
+  say('Replacement undone. Selection and exclusions restored.')
+}
+function undoApplied(){
   const group=historyStack.pop();
-  if(group?.labelRule===labelRule)finishedRule=false;
-  deselect();render();if(byLabel&&labelRule&&!finishedRule)runRule()
+  deselect();
+  if(group.rulePreview)restoreRulePreview(group.rulePreview);
+  else restoreSelection(group)
+}
+$('undo').onclick=()=>{
+  if(loading)return;
+  if(clearedSelection){
+    const previous=clearedSelection;clearedSelection=null;
+    ({seed,hits,extra,single}=previous);
+    $('threshold').value=previous.threshold;$('scales').checked=previous.scales;
+    drawCrop(seed.patch);markers();refresh();clearToast();
+    if(previous.searching)search();
+    $('clear').focus({preventScroll:true});return
+  }
+  if(!historyStack.length)return;
+  if(byLabel&&(anchorDraft||ruleResults.some(row=>row.skip||row.manual))){
+    ask('Discard this preview and undo?','Undoing the previous edit will discard your current draft, manual covers and skips.','Discard and undo',undoApplied);
+    return
+  }
+  undoApplied()
 };
 $('many').onclick=()=>{single=false;search()};$('single').onclick=()=>{single=true;search()};
-$('threshold').onchange=$('scales').onchange=search;$('clear').onclick=deselect;
+$('threshold').onchange=$('scales').onchange=search;$('clear').onclick=clearSelection;

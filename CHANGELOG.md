@@ -1,5 +1,13 @@
 # Releases
 
+## 0.2.2
+
+- Fixed a case where undoing and reapplying a label rule could expose part of a manually covered value or include a skipped image. If you used this sequence in 0.2.1, inspect your old exports before sharing them.
+- Added multiple hand-drawn covers per image, a visible export exclusion on edited cards and a **Review & export** button beside the applied result.
+- Restored selected and excluded matches on Undo in Find & replace. Switching tools keeps the two sample sessions separate.
+- Load readable screenshots when another file is corrupt and show the names of files left out.
+- Improved keyboard focus and warnings for small labels, invalid counts and very small selections.
+
 ## 0.2.1
 
 - Added a live demo, links back to the project and a feedback form for the built-in sample. No screenshot or rule is attached to feedback.

@@ -23,7 +23,12 @@
 .rulebox.outlined,.hit.resized:not(.off){outline:2px solid #d27b00;border:0;border-radius:3px;background:#efae201a}
 .hit.resized:not(.off):hover{outline-color:#bd473a}
 .card.problem{border-color:#e39c36}
-.rulefoot{font-size:12px;font-weight:550;padding:7px 12px;display:flex;justify-content:space-between;align-items:center;gap:12px;background:#f4f5fa;color:#514a73}
+.rulefoot{font-size:12px;font-weight:550;padding:7px 12px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;background:#f4f5fa;color:#514a73}
+.rulefoot span{flex:1 1 94px}
+.excludedNote,#dialogNotice{color:#763c06;background:#fff1d9;padding:8px 12px;font-size:12px;font-weight:600}
+#dialogNotice{margin:10px 0 0;border-radius:8px}
+#sizeWarning{color:#894000}
+#toast{pointer-events:none}
 .problem .rulefoot{background:#fff1d9;color:#894000}
 #labelPanel .sidepart:last-child{padding-bottom:20px}
 .savedAnchor{display:block;max-width:100%;max-height:160px;margin:12px auto 20px;outline:2px solid var(--violet)}

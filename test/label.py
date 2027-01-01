@@ -117,15 +117,37 @@ def main():
         loc('.problem .rulefoot button').first.click()
         loc('.problem .rulefoot button').first.click()
         expect(loc('#approve')).to_have_text('Review 2 covers')
+        decisions=pg.evaluate('ruleResults.map(r=>[r.manual,!!r.skip])')
+        assert len(decisions[0][0])==2 and [row[1] for row in decisions]==[False,True,True]
         loc('#approve').click()
         expect(loc('.pair')).to_have_count(2)
         loc('#modal .primary').click()
         assert pg.evaluate("JSON.stringify(exportableIds())")=='[0]'
         loc('#copiesMode').click()
         loc('#undo').click()
-        loc('#labelMode').click()
-        expect(loc('.problem')).to_have_count(3)
+        expect(loc('#labelMode')).to_have_attribute('aria-pressed','true')
+        expect(loc('#approve')).to_have_text('Review 2 covers')
+        expect(loc('#approve')).to_be_focused()
+        expect(loc('.problem')).to_have_count(0)
+        assert pg.evaluate('ruleResults.map(r=>[r.manual,!!r.skip])')==decisions
         expect(loc('#export')).to_be_disabled()
+        loc('#approve').click()
+        expect(loc('.pair')).to_have_count(2)
+        loc('#modal .primary').click()
+        assert pg.evaluate('exportableIds()')==[0]
+        # Files added after Apply were never reviewed. Undo must keep the
+        # first three decisions while checking the new screenshot separately.
+        with pg.expect_file_chooser() as picker:
+            loc('#add').click()
+        picker.value.set_files(source/'private-0.png')
+        expect(loc('#board .card')).to_have_count(4)
+        loc('#undo').click()
+        expect(loc('#board .card').last).to_have_class('card problem')
+        expect(loc('.problem')).to_have_count(1)
+        assert pg.evaluate('ruleResults.slice(0,3).map(r=>[r.manual,!!r.skip])')==decisions
+        expect(loc('#approve')).to_be_disabled()
+        expect(loc('#export')).to_be_disabled()
+        print('PASS   undo restores reviewed images and checks appended screenshots separately',flush=True)
         for width in [1440,990,770,390,360]:
             pg.set_viewport_size({'width':width,'height':800})
             assert pg.evaluate('document.documentElement.scrollWidth<=innerWidth'),width

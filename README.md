@@ -23,9 +23,9 @@ Click **Hide by label**, then **Show original values**. The account numbers are 
 1. Open your screenshots. Choose **Hide by label** and **Draw new**.
 2. Draw a tight box around a distinctive, public label. Leave the private value outside this box.
 3. On that same image, draw a second box around the value. Leave room for longer values and a gap of at least two pixels from the label.
-4. Set how many labels to expect on each image. Check the preview. Missing, unexpected, low-confidence, clipped and overlapping results require attention. The first manual box replaces the proposals on that image. Draw the expected number of covers or explicitly skip the image.
+4. Set how many labels to expect on each image. Check the preview. Missing, unexpected, low-confidence, clipped and overlapping results require attention. **The first manual box replaces every automatic cover on that image.** Draw at least the expected number of covers. You can add extra boxes for longer values or other details, up to 50 manual boxes per image. In the enlarged view, choose **Remove last box** to correct a mistake or **Done** to return to the batch.
 5. **Save rule** shows the actual crop before downloading. The JSON contains the label pixels, relative position, size, expected count and cover color. Anyone with the file can view the crop. Save only a public label. Batch-specific corrections and skips stay out of the file.
-6. Review the before-and-after crops, apply the covers and inspect each full-size export. Skipped images are excluded, including prior edits. Undo the rule to undo its skips.
+6. Review the before-and-after crops, apply the covers and choose **Review & export**. Inspect each result at actual size. Skipped images stay out of the export even if you edit them later. **Undo** returns to the preview with your manual boxes and skips intact. To include a skipped image, choose **Restore** on its card, review and apply again.
 7. For a fresh batch, open the new screenshots, choose **Hide by label** and **Load rule**. If a custom rule is already active in this tab, opening a new batch in label mode reuses it.
 
 **What it checks.** The rule follows a repeated graphic and scales its offset. If a value moves independently, wraps or exceeds the selected area, it might still be visible. Inspect the full result. This tool cannot certify that an image is free of sensitive information.
@@ -46,9 +46,9 @@ Expect one finding on the first file and a pass on the second, with exit code 1.
 
 For a recurring name, avatar or logo, use **Find & replace**. The opening sample is already selected. Click **Replace 6 matches** or **Undo** to experiment.
 
-1. Drop a batch of still PNG, JPEG or WebP screenshots, or paste one. Draw around a repeated detail. Enlarge small images with the corner button.
+1. Drop a batch of still PNG, JPEG or WebP screenshots, or paste one. If a file is unreadable, SpotAgain lists it and loads the other valid images within the batch limits. Draw around a repeated detail. Enlarge small images with the corner button.
 2. Check the outlined areas. Click a wrong match to exclude it. Resized candidates appear in amber. Review them together before applying. **Check images without matches** offers a looser second pass where nothing was found. These additional suggestions start unchecked.
-3. Choose **Cover**, **Label** or **Image**. Click **Replace**. Repeat with other details. Select **This box only** for manual corrections.
+3. Choose **Cover**, **Label** or **Image**. Click **Replace**. Undo restores the selection, including matches you excluded. Repeat with other details. Select **This box only** for manual corrections.
 4. Click **Export** and review every image at actual size. You get one new PNG or a ZIP of edited PNGs. Unchanged files are skipped and source filenames are replaced with neutral names.
 
 **Example uses**

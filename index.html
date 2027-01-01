@@ -138,7 +138,12 @@ aside{display:block;margin-top:8px}.sidepart+.sidepart{border-left:0;border-top:
 .rulebox.outlined,.hit.resized:not(.off){outline:2px solid #d27b00;border:0;border-radius:3px;background:#efae201a}
 .hit.resized:not(.off):hover{outline-color:#bd473a}
 .card.problem{border-color:#e39c36}
-.rulefoot{font-size:12px;font-weight:550;padding:7px 12px;display:flex;justify-content:space-between;align-items:center;gap:12px;background:#f4f5fa;color:#514a73}
+.rulefoot{font-size:12px;font-weight:550;padding:7px 12px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;background:#f4f5fa;color:#514a73}
+.rulefoot span{flex:1 1 94px}
+.excludedNote,#dialogNotice{color:#763c06;background:#fff1d9;padding:8px 12px;font-size:12px;font-weight:600}
+#dialogNotice{margin:10px 0 0;border-radius:8px}
+#sizeWarning{color:#894000}
+#toast{pointer-events:none}
 .problem .rulefoot{background:#fff1d9;color:#894000}
 #labelPanel .sidepart:last-child{padding-bottom:20px}
 .savedAnchor{display:block;max-width:100%;max-height:160px;margin:12px auto 20px;outline:2px solid var(--violet)}
@@ -220,6 +225,7 @@ aside{display:block;margin-top:8px}.sidepart+.sidepart{border-left:0;border-top:
 <strong>Replace with</strong>
 <div id="styles" class="seg"><button data-style="ink" aria-pressed="false">Cover</button><button data-style="label" aria-pressed="true">Label</button><button data-style="image" aria-pressed="false">Image</button></div>
 <input type="text" aria-label="Replacement text" id="label" value="Guest 01" maxlength="70" dir="auto" placeholder="Enter a label">
+<p id="sizeWarning" role="status" hidden>Text may be too small to read in some boxes. Shorten the label or use Cover.</p>
 <button id="swap" hidden>Choose replacement image</button>
 <div id="colors" class="line"></div>
 <button class="primary wide" id="apply" disabled>Replace matches</button>
@@ -244,6 +250,7 @@ aside{display:block;margin-top:8px}.sidepart+.sidepart{border-left:0;border-top:
     <p id="ruleHint"></p>
     <button id="reveal" class="wide">Show original values</button>
     <button id="approve" class="wide primary">Review covers</button>
+    <button id="labelExport" class="wide primary" hidden><i data-i="save"></i>Review &amp; export</button>
     <button id="another" class="wide" hidden>Try another sample batch</button>
     <button id="rerun" class="wide" hidden>Run on new files</button>
     <p>Check each result. A longer value or a change in spacing can leave text visible.</p>
@@ -254,9 +261,9 @@ aside{display:block;margin-top:8px}.sidepart+.sidepart{border-left:0;border-top:
 <button class="primary wide" id="scan" disabled>Find timestamps</button>
 <p>Up to 25 matches per sampled frame. Short appearances can be missed. Export saves timestamps as CSV.</p></div>
 </aside></div>
-<footer><span>SpotAgain &nbsp;·&nbsp; v0.2.1</span><a target="_blank" rel="noopener noreferrer" href="https://github.com/SmartTradehubSolutions/SpotAgain/issues/new?template=feedback.md">Give feedback on GitHub ↗</a><span>No uploads, accounts or tracking</span></footer>
+<footer><span>SpotAgain &nbsp;·&nbsp; v0.2.2</span><a target="_blank" rel="noopener noreferrer" href="https://github.com/SmartTradehubSolutions/SpotAgain/issues/new?template=feedback.md">Give feedback on GitHub ↗</a><span>No uploads, accounts or tracking</span></footer>
 </main>
-<dialog id="modal"><div class="bar"><strong id="modalTitle"></strong><div class="grow"></div><button id="close" class="plain" aria-label="Close"><i data-i="x"></i></button></div><div id="body"></div></dialog>
+<dialog id="modal" aria-labelledby="modalTitle"><div class="bar"><strong id="modalTitle"></strong><div class="grow"></div><button id="close" class="plain" aria-label="Close"><i data-i="x"></i></button></div><div id="body"></div><p id="dialogNotice" role="status" hidden></p></dialog>
 <div id="toast" role="status" hidden></div>
 <div id="drag" hidden>Drop screenshots or one recording</div>
 <noscript>Enable JavaScript to run the editor locally.</noscript>
@@ -976,11 +983,17 @@ function imageOf(c){return ctx(c).getImageData(0,0,c.width,c.height)}
 function plural(n,label){return n+' '+label+(n===1?'':label==='match'?'es':'s')}
 function line(...kids){const l=el('div','line');l.append(...kids);return l}
 let fade;
+function clearToast(){
+  clearTimeout(fade);$('toast').hidden=true;$('dialogNotice').hidden=true
+}
 function say(msg){
-  clearTimeout(fade);$('toast').textContent=msg;$('toast').hidden=false;
-  fade=setTimeout(()=>$('toast').hidden=true,4200)
+  clearToast();
+  const notice=$($('modal').open?'dialogNotice':'toast');
+  notice.textContent=msg;notice.hidden=false;
+  fade=setTimeout(clearToast,4200)
 }
 function modal(title,big=false){
+  clearToast();
   $('modalTitle').textContent=title;$('modal').className=big?'big':'';
   $('body').replaceChildren();if(!$('modal').open)$('modal').showModal();return $('body')
 }
@@ -1019,6 +1032,7 @@ function matcherJob(patch){
 function settings(){return {threshold:Number($('threshold').value)||.88,scales:$('scales').checked?[1,.75,.8,1.25,1.5]:[1],adaptive:!clip&&$('scales').checked,limit:100}}
 let items=[],sample=false,historyStack=[],hits=[],seed=null,single=false,searching=false,loading=false;
 let style='label',color='#5241c9',stamp=null,extra='',clip=null;
+let clearedSelection=null;
 function still(i){
   const c=items[i].canvas,copy=blank(c.width,c.height),t=ctx(copy);
   t.drawImage(c,0,0);
@@ -1064,13 +1078,14 @@ function mountFrame(i,canvas,large=false){
     }
     if(!start)return;canvas.onpointermove(e);start=null;draw.remove();
     if(box.w<4||box.h<4){if(!large&&!clip)enlarge(i);else say('Drag a larger rectangle to select the detail.');return}
-    if($('modal').open)closeModal();
+    if($('modal').open&&!(large&&byLabel&&labelRule&&!finishedRule))closeModal();
     choose(i,box,canvas);
   };
   return d
 }
 function choose(i,box,c){
   if(byLabel)return drawRuleBox(i,box,c);
+  clearedSelection=null;
   if(box.w*box.h>2200000&&!single){say('Choose a smaller detail or use This box only.');return}
   seed={...box,idx:i,excluded:[],patch:ctx(c).getImageData(box.x,box.y,box.w,box.h)};
   drawCrop(seed.patch);
@@ -1093,7 +1108,9 @@ function markers(){
         h.off=!h.off;
         if(h.off)seed.excluded.push(h);
         else seed.excluded=seed.excluded.filter(a=>!sameHit(a,h));
-        markers();refresh()
+        const focused=document.activeElement===b;
+        markers();refresh();
+        if(focused)d.querySelectorAll('.hit')[mine.indexOf(h)]?.focus({preventScroll:true})
       },'hit'+(h.off?' off':'')+(isResized(h)?' resized':''));
       if(clip){b.disabled=true;b.style.pointerEvents='none'}
       b.title=clip?'Selected area':(h.off?'Include':'Exclude')+' this match';
@@ -1108,6 +1125,7 @@ function markers(){
   })
 }
 function render(){
+  clearedSelection=null;
   const board=$('board');board.replaceChildren();board.hidden=!!clip;$('film').hidden=!clip;
   $('sample').hidden=!sample;$('tools').hidden=!!clip;$('modeRow').hidden=!!clip;$('vtools').hidden=!clip;
   $('undo').hidden=!!clip;$('drop').hidden=!!clip;$('exportLabel').textContent=clip?'CSV':'Export';
@@ -1127,10 +1145,13 @@ function render(){
     $('subline').textContent='Find a public label and cover the space beside it, even when the label moves. Review before exporting.';
   }
   if(items.length<3)board.dataset.cols=items.length;else delete board.dataset.cols;
+  const omitted=exportOmissions();
   items.forEach((item,i)=>{
     const card=el('div','card'),foot=el('div','cardfoot'),z=btn('',()=>enlarge(i),'plain');
     z.innerHTML=icon('zoom');z.title='Enlarge image '+(i+1);z.setAttribute('aria-label',z.title);
-    foot.append(el('span','fname',item.name),el('span','count'),z);card.append(mountFrame(i,still(i)),foot);board.append(card);
+    foot.append(el('span','fname',item.name),el('span','count'),z);card.append(mountFrame(i,still(i)),foot);
+    if(omitted.has(i))card.append(el('div','excludedNote','Excluded from export, including later edits.'));
+    board.append(card)
   });
   markers();refresh()
 }
@@ -1138,17 +1159,39 @@ function enlarge(i){
   const m=modal(items[i].name,true),view=el('div','viewer'),c=still(i),d=mountFrame(i,c,true);
   let fit=d.style.width;view.append(d);
   const zoom=btn('Actual size',()=>{const on=zoom.textContent==='Actual size';d.style.maxWidth=on?'none':'100%';d.style.width=on?c.width+'px':fit;zoom.textContent=on?'Fit':'Actual size'});
-  m.append(el('p','',byLabel?ruleInstructions():'Drag around a detail to select it. Click a highlighted match to include or exclude it.'),view,line(zoom,btn('Done',closeModal,'dark')));markers()
+  const hint=el('p','',byLabel?ruleInstructions():'Drag around a detail to select it. Click a highlighted match to include or exclude it.');
+  hint.id='enlargeHint';
+  const actions=line(zoom);
+  if(byLabel&&labelRule&&!finishedRule){
+    const undoBox=btn('Remove last box',()=>{
+      const row=ruleResults[i];
+      if(!row?.manual?.length)return;
+      row.manual.pop();if(!row.manual.length)row.manual=null;
+      showProposals();refresh()
+    });
+    undoBox.id='undoBox';actions.append(undoBox)
+  }
+  actions.append(btn('Done',closeModal,'dark'));m.append(hint,view,actions);markers()
 }
 function refresh(){
   const active=hits.filter(h=>!h.off),n=active.length,groups=new Set(active.map(h=>h.idx)).size;
   $('needle').hidden=!seed;$('prompt').hidden=!!seed;$('clear').hidden=!seed;
   $('prompt').textContent=clip?'Draw a box on the frame':'Drag a box on any screenshot';
   $('summary').textContent=searching?'Searching…':seed?plural(n,'match')+' in '+plural(groups,'image'):historyStack.length?plural(historyStack.flat().length,'edit')+' applied':'';
+  const excluded=exportOmissions().size;
+  if(excluded)$('summary').textContent+=' · '+plural(excluded,'image')+' excluded from export';
   $('tip').textContent=extra||(searching?'Comparing pixels on this device.':!seed?'Use a close crop to avoid unrelated details.':single?'Only the selected area will change.':'Click a highlight to exclude it. Click again to include it.');
   $('apply').textContent=searching?'Searching…':n?(active.some(isResized)?'Review & replace':'Replace '+plural(n,'match')):'Replace matches';
   $('apply').disabled=loading||searching||!n||(style==='label'&&!$('label').value.trim())||(style==='image'&&!stamp);
-  $('undo').disabled=loading||!historyStack.length;
+  $('undo').disabled=loading||(!historyStack.length&&!clearedSelection);
+  $('undo').title=clearedSelection?'Restore selection':'Undo last edit';
+  $('sizeWarning').hidden=true;
+  if(n&&style==='label'&&!byLabel&&!clip&&$('label').value.trim()){
+    const measure=ctx($('needle'));
+    measure.font='600 11px system-ui, sans-serif';
+    const width=measure.measureText($('label').value.trim()).width;
+    $('sizeWarning').hidden=!active.some(h=>h.w*.92<width||h.h*.59<11)
+  }
   $('export').disabled=loading||searching||!exportableIds().length;
   $('open').disabled=loading;$('reset').disabled=loading;
   $('tuning').hidden=single&&!clip;
@@ -1163,9 +1206,17 @@ function refresh(){
   else for(const k of ['scales','threshold','clear'])$(k).disabled=false
 }
 function deselect(){
+  clearedSelection=null;
   cancelJob();hits=[];seed=null;extra='';searching=false;
   if(clip)clearResults();
   $('needle').width=1;markers();refresh()
+}
+function clearSelection(){
+  if(clip){deselect();return}
+  if(!seed||byLabel||loading)return;
+  const previous={seed,hits,extra,searching,single,threshold:$('threshold').value,scales:$('scales').checked};
+  deselect();clearedSelection=previous;refresh();
+  $('undo').focus({preventScroll:true});say('Selection cleared. Undo to restore it.')
 }
 async function search(){
   cancelJob();searching=false;
@@ -1220,16 +1271,54 @@ $('apply').onclick=()=>{
 function applySelected(){
   const changes=hits.filter(h=>!h.off).map(h=>({...h,style,color,label:$('label').value.trim(),image:style==='image'?stamp:null,pad:isResized(h)?3:1}));
   if(!changes.length||searching||loading)return;
+  // Keep the actual match decisions, including optional and excluded hits.
+  // Recreate the crop from the prior edits on Undo instead of storing pixels.
+  const {idx,x,y,w,h,excluded}=seed;
+  changes.selection={box:{idx,x,y,w,h,excluded},hits,single,extra,
+    threshold:$('threshold').value,scales:$('scales').checked};
   historyStack.push(changes);deselect();render();
+  $('undo').focus({preventScroll:true});
   say(plural(changes.length,'match')+' replaced. Review before exporting.')
 };
-$('undo').onclick=()=>{
+function restoreSelection(group){
+  byLabel=false;anchorDraft=null;ruleResults=[];revealValues=false;
+  const saved=group.selection,edit=group[0];
+  seed=saved.box;hits=saved.hits;single=saved.single;extra=saved.extra;
+  $('threshold').value=saved.threshold;$('scales').checked=saved.scales;
+  style=edit.style;color=edit.color;$('label').value=edit.label;
+  if(style==='image')stamp=edit.image;
+  render();
+  const canvas=$('board').children[seed.idx].querySelector('canvas');
+  seed.patch=ctx(canvas).getImageData(seed.x,seed.y,seed.w,seed.h);
+  drawCrop(seed.patch);editStyle();
+  $('apply').focus({preventScroll:true});
+  say('Replacement undone. Selection and exclusions restored.')
+}
+function undoApplied(){
   const group=historyStack.pop();
-  if(group?.labelRule===labelRule)finishedRule=false;
-  deselect();render();if(byLabel&&labelRule&&!finishedRule)runRule()
+  deselect();
+  if(group.rulePreview)restoreRulePreview(group.rulePreview);
+  else restoreSelection(group)
+}
+$('undo').onclick=()=>{
+  if(loading)return;
+  if(clearedSelection){
+    const previous=clearedSelection;clearedSelection=null;
+    ({seed,hits,extra,single}=previous);
+    $('threshold').value=previous.threshold;$('scales').checked=previous.scales;
+    drawCrop(seed.patch);markers();refresh();clearToast();
+    if(previous.searching)search();
+    $('clear').focus({preventScroll:true});return
+  }
+  if(!historyStack.length)return;
+  if(byLabel&&(anchorDraft||ruleResults.some(row=>row.skip||row.manual))){
+    ask('Discard this preview and undo?','Undoing the previous edit will discard your current draft, manual covers and skips.','Discard and undo',undoApplied);
+    return
+  }
+  undoApplied()
 };
 $('many').onclick=()=>{single=false;search()};$('single').onclick=()=>{single=true;search()};
-$('threshold').onchange=$('scales').onchange=search;$('clear').onclick=deselect;
+$('threshold').onchange=$('scales').onchange=search;$('clear').onclick=clearSelection;
 
 ;
 // Video is searched as a sequence of stills. The timestamps describe samples, not exact cuts.
@@ -1365,14 +1454,14 @@ $('scan').onclick=scan;
 // The anchor contains an image of the public label only. Replacement values
 // and full input images are deliberately absent from the portable rule.
 let byLabel=false,labelRule=null,anchorDraft=null,ruleResults=[],customRule=false;
-let finishedRule=false,revealValues=false,sampleSet=0;
+let finishedRule=false,revealValues=false,sampleSet=0,otherSample=null;
 
 function isResized(h){
   return !!seed&&!clip&&(h.suggested||h.adaptive||h.w!==seed.w||h.h!==seed.h);
 }
 function forgetRule(){
   byLabel=false;labelRule=null;anchorDraft=null;ruleResults=[];customRule=false;
-  finishedRule=false;revealValues=false;sampleSet=0;
+  finishedRule=false;revealValues=false;sampleSet=0;otherSample=null;
   $('anchorPatch').width=1;$('expected').value='1';
 }
 function rulePending(){
@@ -1381,7 +1470,7 @@ function rulePending(){
 function ruleInstructions(){
   if(!labelRule)return anchorDraft?'Draw the second box around the value on this image.':'Draw the first box around a public label with no private content.';
   if(finishedRule)return 'These covers have been applied. Use Undo to change them.';
-  return 'Draw to override the proposed boxes for this image. Draw again to add another cover.'
+  return 'The first box replaces all automatic covers on this image. Draw again to add more covers.'
 }
 function labelSamples(batch){
   const ids=batch?['C-950671','C-641902','C-790488']:['C-927461','C-018750','C-382159'];
@@ -1413,22 +1502,35 @@ function labelSamples(batch){
   });
   return images
 }
-function startLabelSample(){
-  clean();sample=true;byLabel=true;items=labelSamples(0);
-  labelRule={patch:ctx(items[0].canvas).getImageData(40,342,202,54),
-    dx:298,dy:-2,w:264,h:58,color:'#191c29',expected:1};
-  render();runRule()
+// The two demos use different fictional screenshots. Keep their edits and
+// in-progress selections separate until reset or a real batch is opened.
+function switchSample(){
+  const next=otherSample;
+  otherSample={items,historyStack,seed,hits,extra,searching,byLabel,labelRule,
+    anchorDraft,ruleResults,customRule,finishedRule,revealValues,sampleSet};
+  cancelJob();searching=false;clearToast();
+  if(!next){
+    byLabel=true;items=labelSamples(0);historyStack=[];seed=null;hits=[];extra='';
+    labelRule={patch:ctx(items[0].canvas).getImageData(40,342,202,54),
+      dx:298,dy:-2,w:264,h:58,color:'#191c29',expected:1};
+    render();runRule();return
+  }
+  ({items,historyStack,seed,hits,extra,byLabel,labelRule,anchorDraft,ruleResults,
+    customRule,finishedRule,revealValues,sampleSet}=next);
+  if(seed)drawCrop(seed.patch);
+  render();
+  if(next.searching){if(byLabel)runRule(ruleResults);else search()}
 }
 function enterLabelMode(){
   if(byLabel||clip||loading)return;
-  if(sample){startLabelSample();return}
+  if(sample){switchSample();return}
   deselect();byLabel=true;render();
   if(labelRule&&!finishedRule)runRule()
 }
 function leaveLabelMode(){
   if(!byLabel||loading)return;
   function leave(){
-    if(sample){demo();return}
+    if(sample){switchSample();return}
     cancelJob();searching=false;byLabel=false;anchorDraft=null;ruleResults=[];
     revealValues=false;render()
   }
@@ -1452,8 +1554,9 @@ function drawRuleBox(i,box,c){
   if(labelRule){
     const row=ruleResults[i];
     if(!row)return;
-    if(!row.manual){row.manual=[];row.skip=false}
-    if(row.manual.length>=labelRule.expected){say('Restore this image to redraw the covers.');return}
+    if(row.skip){say('Choose Restore before drawing on an excluded image.');return}
+    if(!row.manual)row.manual=[];
+    if(row.manual.length>=50){say('This image already has 50 manual covers.');return}
     const x=Math.max(0,box.x-2),y=Math.max(0,box.y-2);
     row.manual.push({x,y,w:Math.min(c.width,box.x+box.w+2)-x,h:Math.min(c.height,box.y+box.h+2)-y});
     revealValues=false;showProposals();refresh();return
@@ -1471,7 +1574,7 @@ function drawRuleBox(i,box,c){
 }
 
 function needsCheck(row){
-  return !row.skip&&(row.manual?row.manual.length!==labelRule.expected:row.issues.length>0)
+  return !row.skip&&(row.manual?row.manual.length<labelRule.expected:row.issues.length>0)
 }
 function exportOmissions(){
   // A skip applies to every edit on that file, even if another tool was used.
@@ -1485,16 +1588,25 @@ function ruleEdits(){
   })))
 }
 
-async function runRule(){
+function restoreRulePreview(preview){
+  byLabel=true;anchorDraft=null;finishedRule=false;revealValues=false;
+  labelRule=preview.rule;customRule=preview.custom;ruleResults=preview.rows;
+  render();
+  // The only change to a batch that preserves history is appending files.
+  if(ruleResults.length<items.length)runRule(ruleResults);
+  ($('approve').disabled?$('labelMode'):$('approve')).focus({preventScroll:true});
+  say('Covers undone. Review the restored preview and apply it before exporting.')
+}
+async function runRule(retained=[]){
   if(!byLabel||!labelRule)return;
-  cancelJob();searching=true;finishedRule=false;revealValues=false;ruleResults=[];
+  cancelJob();searching=true;finishedRule=false;revealValues=false;ruleResults=retained;
   const current=labelRule;
   showProposals();refresh();
   let token;
   try{
     token=matcherJob(current.patch);
     const options=ruleSettings();
-    for(let i=0;i<items.length;i++){
+    for(let i=retained.length;i<items.length;i++){
       const c=$('board').children[i].querySelector('canvas');
       const found=await token.run(imageOf(c),options);
       if(token.stop)return;
@@ -1503,7 +1615,7 @@ async function runRule(){
     }
   }catch(e){
     if(token?.stop)return;
-    ruleResults=items.map(()=>({found:[],boxes:[],issues:['Search unavailable.']}));
+    ruleResults=items.map((_,i)=>ruleResults[i]||{found:[],boxes:[],issues:['Search unavailable.']});
     say(e.message)
   }
   cancelJob();searching=false;showProposals();refresh()
@@ -1517,6 +1629,12 @@ function showProposals(){
       const x=el('span','rulebox '+name);locate(x,box,d.firstChild);d.append(x)
     }
     if(anchorDraft?.idx===idx)rectangle(anchorDraft,'anchor');
+    if(d.closest('.viewer')&&row&&!finishedRule){
+      const undoBox=$('undoBox'),hint=$('enlargeHint');
+      if(undoBox)undoBox.disabled=!row.manual?.length;
+      if(hint)hint.textContent=row.skip?'Excluded from export. Choose Restore on the card before drawing.':
+        row.manual?plural(row.manual.length,'manual cover')+'. Draw again to add another cover or choose Done.':ruleInstructions()
+    }
     if(searching||finishedRule||!row||row.skip)continue;
     for(const m of row.found)rectangle(m,'anchor');
     for(const b of proposals(row))rectangle(b,revealValues?'outlined':'covered')
@@ -1531,14 +1649,18 @@ function showProposals(){
     }
     if(!row||searching)return;
     const problem=needsCheck(row),foot=el('div','rulefoot'),status=el('span','',
-      row.skip?'Excluded from export':row.manual?row.manual.length+' of '+labelRule.expected+' manual covers':problem?row.issues.join(' '):plural(row.boxes.length,'cover'));
+      row.skip?'Excluded from export':row.manual?plural(row.manual.length,'manual cover')+
+      (problem?' · need '+labelRule.expected:''):problem?row.issues.join(' '):plural(row.boxes.length,'cover'));
     card.classList.toggle('problem',problem);
-    const toggle=btn(row.skip||row.manual?'Restore':'Skip',()=>{
-      if(row.skip||row.manual){row.skip=false;row.manual=null}
-      else row.skip=true;
-      showProposals();refresh()
+    function updateCard(){
+      showProposals();refresh();card.querySelector('.rulefoot button')?.focus({preventScroll:true})
+    }
+    const toggle=btn(row.skip?'Restore':'Skip',()=>{
+      row.skip=!row.skip;updateCard()
     },'link');
-    foot.append(status,toggle);card.append(foot)
+    foot.append(status,toggle);
+    if(row.manual&&!row.skip)foot.append(btn('Reset boxes',()=>{row.manual=null;updateCard()},'link'));
+    card.append(foot)
   })
 }
 function refreshRule(){
@@ -1568,13 +1690,15 @@ function refreshRule(){
   $('approve').disabled=loading||!edits.length||!!attention;
   $('approve').textContent=attention?'Resolve '+plural(attention,'image'):'Review '+plural(edits.length,'cover');
   $('export').disabled=loading||searching||!exportableIds().length||rulePending();
+  $('labelExport').hidden=!finishedRule;
+  $('labelExport').disabled=$('export').disabled;
   $('ruleSummary').textContent=searching?'Searching '+ruleResults.length+' / '+items.length:
     finishedRule?'Covers applied':ready?plural(edits.length,'cover')+(attention?' · '+plural(attention,'warning'):' ready for review'):
     anchorDraft?'Now draw the cover':'Draw a box to start';
   $('ruleHint').textContent=searching?'Matching the label across your batch.':finishedRule?
-    'Review the edited images before saving. You can keep the rule for another batch.':!ready?
-    ruleInstructions():attention?'Draw the expected number of covers or skip the image. The first box replaces all proposals for that image.':
-    'Purple outlines mark labels. Draw on an image to replace its proposals with manual covers.';
+    'Review each image in Export before saving. Skipped images stay excluded.':!ready?
+    ruleInstructions():attention?'Draw at least '+plural(labelRule.expected,'cover')+' or skip the image. The first box replaces all automatic covers on that image.':
+    'Purple outlines mark labels. '+ruleInstructions();
 }
 function saveCurrentRule(){
   if(!labelRule)return;
@@ -1603,7 +1727,7 @@ function ruleReview(){
   const m=modal('Review proposed covers',true);
   const skipped=ruleResults.filter(r=>r.skip).length;
   m.append(el('p','','Compare the original with the proposed result. Check for exposed characters on both sides. '+
-    (skipped?plural(skipped,'image')+' excluded from export, including prior edits. Undo this rule to restore them.':'')));
+    (skipped?plural(skipped,'image')+' excluded from export, including prior edits. To include one again, undo the rule and choose Restore.':'')));
   const gallery=el('div','contact');
   for(let idx=0;idx<items.length;idx++){
     const boxes=edits.filter(h=>h.idx===idx);
@@ -1629,9 +1753,11 @@ function ruleReview(){
   m.append(gallery,line(btn('Back',closeModal),btn('Apply '+plural(edits.length,'cover'),()=>{
     closeModal();
     edits.omitted=ruleResults.map((row,i)=>row.skip?i:-1).filter(i=>i>=0);
-    edits.labelRule=labelRule;
+    // Transfer the reviewed rows to this history entry. Running the matcher
+    // again would drop hand-drawn corrections and per-image exclusions.
+    edits.rulePreview={rule:{...labelRule},custom:customRule,rows:ruleResults};
     historyStack.push(edits);finishedRule=true;ruleResults=[];revealValues=false;
-    render();say('Covers applied. Export to review the full images.')
+    render();$('labelExport').focus({preventScroll:true});say('Covers applied. Export to review the full images.')
   },'primary')))
 }
 $('labelMode').onclick=enterLabelMode;
@@ -1640,14 +1766,23 @@ $('newRule').onclick=restartRule;
 $('expected').onchange=()=>{
   const n=Number($('expected').value);
   if(!labelRule||searching)return;
-  if(!Number.isInteger(n)||n<1||n>50){$('expected').value=labelRule.expected;return}
-  labelRule.expected=n;customRule=true;runRule()
+  if(!Number.isInteger(n)||n<1||n>50){
+    $('expected').value=labelRule.expected;say('Enter a whole number from 1 to 50. Kept '+labelRule.expected+'.');return
+  }
+  // Expected count changes validation only. Preserve manual boxes and skips.
+  labelRule.expected=n;
+  for(const [i,row] of ruleResults.entries()){
+    const c=items[i].canvas;
+    Object.assign(row,projectRule(labelRule,row.found,c.width,c.height))
+  }
+  showProposals();refresh()
 };
 $('reveal').onclick=()=>{revealValues=!revealValues;refreshRule();showProposals()};
 $('saveRule').onclick=saveCurrentRule;
 $('importRule').onclick=()=>$('ruleFile').click();
 $('ruleFile').onchange=()=>{const f=$('ruleFile').files[0];$('ruleFile').value='';readRule(f)};
 $('approve').onclick=ruleReview;
+$('labelExport').onclick=()=>$('export').click();
 $('another').onclick=()=>{
   sampleSet=1-sampleSet;items=labelSamples(sampleSet);
   historyStack=[];finishedRule=false;revealValues=false;ruleResults=[];
@@ -1758,6 +1893,7 @@ async function decode(file){
   }finally{URL.revokeObjectURL(url)}
 }
 function clean(){
+  clearToast();clearedSelection=null;
   forgetRule();
   cancelJob();disposeVideo();items=[];hits=[];seed=null;single=false;extra='';historyStack=[];searching=false;sample=false;
   stamp=null;$('swap').textContent='Choose replacement image';$('label').value='Guest 01';style='label';color='#5241c9';
@@ -1771,6 +1907,18 @@ function reset(){
   if((!sample&&(historyStack.length||items.length||clip)) || (byLabel&&customRule))ask('Return to the sample?','This clears your local session, including any unsaved edits. Your original files stay unchanged.','Clear session',demo);
   else demo()
 }
+function reportUnreadable(files,total){
+  const loaded=total-files.length;
+  const m=modal(plural(files.length,'file')+' not loaded'),list=el('ul');
+  list.style.overflowWrap='anywhere';
+  for(const {name,reason} of files){
+    const row=el('li');
+    row.append(el('bdi','',name),' — '+reason);
+    list.append(row)
+  }
+  const note=loaded?'Loaded '+loaded+' of '+total+' selected files.':'No files loaded. Your current work is unchanged.';
+  m.append(el('p','',note),list,btn('Got it',closeModal,'primary wide'))
+}
 async function ingest(files,append=false,confirmed=false){
   if(loading||!files.length||$('modal').open)return;
   const hasVideo=files.some(f=>f.type.startsWith('video/'));
@@ -1782,27 +1930,36 @@ async function ingest(files,append=false,confirmed=false){
   loading=true;refresh();
   try{
     if(hasVideo){await loadVideo(files[0]);$('scales').checked=false;return}
-    const next=keep?items.slice():[];
+    const next=keep?items.slice():[],unreadable=[];
     let pixels=next.reduce((n,f)=>n+f.canvas.width*f.canvas.height,0);
     if(next.length+files.length>60)throw Error('Choose up to 60 screenshots at a time.');
     for(const f of files){
-      const canvas=await decode(f);pixels+=canvas.width*canvas.height;
+      const name=f.name||'Pasted image';
+      let canvas;
+      try{canvas=await decode(f)}
+      catch(e){
+        const reason=e.name==='EncodingError'?'Could not read this image. Try saving it again.':e.message||'Unable to read this file.';
+        unreadable.push({name,reason});continue
+      }
+      pixels+=canvas.width*canvas.height;
       if(pixels>40000000)throw Error('Use a smaller batch, up to 40 megapixels total.');
-      next.push({name:f.name||'Pasted image',canvas})
+      next.push({name,canvas})
     }
+    if(unreadable.length===files.length){reportUnreadable(unreadable,files.length);return}
     const ruleMode=byLabel, savedRule=sample&&!customRule?null:labelRule, savedCustom=customRule;
     if(!keep)clean();else cancelJob();
     items=next;
     if(ruleMode){
       byLabel=true;labelRule=savedRule;customRule=savedCustom;
-      if(!keep)anchorDraft=null;
-      ruleResults=[];finishedRule=false;revealValues=false;
-      render();if(labelRule)runRule();
+      if(!keep){anchorDraft=null;ruleResults=[]}
+      finishedRule=false;revealValues=false;
+      render();if(labelRule)runRule(ruleResults);
       say('Loaded '+plural(items.length,'image')+'. '+(labelRule?'Checking the active rule.':'Draw around the label.'))
     }else{
       render();if(keep&&seed)search();
       say('Loaded '+plural(items.length,'image')+'. Drag around a detail to start.')
     }
+    if(unreadable.length)reportUnreadable(unreadable,files.length)
   }catch(e){say(e.message||'Unable to read the selected file.')}
   finally{loading=false;refresh()}
 }
@@ -1829,7 +1986,7 @@ document.addEventListener('dragleave',e=>{if(!e.relatedTarget)$('drag').hidden=t
 document.addEventListener('drop',e=>{e.preventDefault();$('drag').hidden=true;ingest(Array.from(e.dataTransfer.files),true)});
 document.addEventListener('keydown',e=>{
   if($('modal').open||['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName))return;
-  if(e.key==='Escape'&&!byLabel&&!clip?.running)deselect();
+  if(e.key==='Escape'&&!byLabel&&!clip?.running)clearSelection();
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&!$('undo').disabled){e.preventDefault();$('undo').click()}
 });
 function exportableIds(){
@@ -1875,7 +2032,8 @@ $('help').onclick=()=>{
     'Try the sample first. Six copies of the same badge are selected. Click Replace, then Undo to see the difference.',
     'Open screenshots or drop or paste them here. Drag tightly around a repeated detail. On a phone, tap an image to enlarge it first. Tap a highlighted box to exclude or restore it.',
     'Cover, label or swap the matches. Review resized suggestions in amber and remove any lookalikes. Choose This box only to fix a missed area. Apply more edits as needed, then export just the edited images as fresh PNGs. Transparent backgrounds become white.',
-    'Hide by label finds a constant field title like Account ID. Draw one box around the label, then another around the space to cover. Check each result. Draw on any incorrect image to override its proposed covers. Skipped images are left out of export, even if edited before.',
+    'Hide by label finds a constant field title like Account ID. Draw one box around the label, then another around the space to cover. The first manual box replaces the automatic covers on that image. Draw more to cover additional areas. Check each result before applying.',
+    'Undo restores your manual boxes and skips for review. Skipped images stay out of export even after later edits. To include one again, undo the rule, choose Restore on the image and review it again.',
     'Save rule stores the label crop and geometry in a local JSON file. Inspect that crop first. After opening new screenshots, Load rule reuses it. Reset clears the active rule.',
     'For a recording, pause on an example with the slider, draw a box and search. Jump to a time range or export CSV. The video stays unchanged.',
     'This compares pixels. It cannot read names, recognize people or guarantee removal. Review each image, especially if the size, font or background changes. Use stills for image batches. Up to 60 images and 40 megapixels per batch.',

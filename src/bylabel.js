@@ -1,14 +1,14 @@
 // The anchor contains an image of the public label only. Replacement values
 // and full input images are deliberately absent from the portable rule.
 let byLabel=false,labelRule=null,anchorDraft=null,ruleResults=[],customRule=false;
-let finishedRule=false,revealValues=false,sampleSet=0;
+let finishedRule=false,revealValues=false,sampleSet=0,otherSample=null;
 
 function isResized(h){
   return !!seed&&!clip&&(h.suggested||h.adaptive||h.w!==seed.w||h.h!==seed.h);
 }
 function forgetRule(){
   byLabel=false;labelRule=null;anchorDraft=null;ruleResults=[];customRule=false;
-  finishedRule=false;revealValues=false;sampleSet=0;
+  finishedRule=false;revealValues=false;sampleSet=0;otherSample=null;
   $('anchorPatch').width=1;$('expected').value='1';
 }
 function rulePending(){
@@ -17,7 +17,7 @@ function rulePending(){
 function ruleInstructions(){
   if(!labelRule)return anchorDraft?'Draw the second box around the value on this image.':'Draw the first box around a public label with no private content.';
   if(finishedRule)return 'These covers have been applied. Use Undo to change them.';
-  return 'Draw to override the proposed boxes for this image. Draw again to add another cover.'
+  return 'The first box replaces all automatic covers on this image. Draw again to add more covers.'
 }
 function labelSamples(batch){
   const ids=batch?['C-950671','C-641902','C-790488']:['C-927461','C-018750','C-382159'];
@@ -49,22 +49,35 @@ function labelSamples(batch){
   });
   return images
 }
-function startLabelSample(){
-  clean();sample=true;byLabel=true;items=labelSamples(0);
-  labelRule={patch:ctx(items[0].canvas).getImageData(40,342,202,54),
-    dx:298,dy:-2,w:264,h:58,color:'#191c29',expected:1};
-  render();runRule()
+// The two demos use different fictional screenshots. Keep their edits and
+// in-progress selections separate until reset or a real batch is opened.
+function switchSample(){
+  const next=otherSample;
+  otherSample={items,historyStack,seed,hits,extra,searching,byLabel,labelRule,
+    anchorDraft,ruleResults,customRule,finishedRule,revealValues,sampleSet};
+  cancelJob();searching=false;clearToast();
+  if(!next){
+    byLabel=true;items=labelSamples(0);historyStack=[];seed=null;hits=[];extra='';
+    labelRule={patch:ctx(items[0].canvas).getImageData(40,342,202,54),
+      dx:298,dy:-2,w:264,h:58,color:'#191c29',expected:1};
+    render();runRule();return
+  }
+  ({items,historyStack,seed,hits,extra,byLabel,labelRule,anchorDraft,ruleResults,
+    customRule,finishedRule,revealValues,sampleSet}=next);
+  if(seed)drawCrop(seed.patch);
+  render();
+  if(next.searching){if(byLabel)runRule(ruleResults);else search()}
 }
 function enterLabelMode(){
   if(byLabel||clip||loading)return;
-  if(sample){startLabelSample();return}
+  if(sample){switchSample();return}
   deselect();byLabel=true;render();
   if(labelRule&&!finishedRule)runRule()
 }
 function leaveLabelMode(){
   if(!byLabel||loading)return;
   function leave(){
-    if(sample){demo();return}
+    if(sample){switchSample();return}
     cancelJob();searching=false;byLabel=false;anchorDraft=null;ruleResults=[];
     revealValues=false;render()
   }
@@ -88,8 +101,9 @@ function drawRuleBox(i,box,c){
   if(labelRule){
     const row=ruleResults[i];
     if(!row)return;
-    if(!row.manual){row.manual=[];row.skip=false}
-    if(row.manual.length>=labelRule.expected){say('Restore this image to redraw the covers.');return}
+    if(row.skip){say('Choose Restore before drawing on an excluded image.');return}
+    if(!row.manual)row.manual=[];
+    if(row.manual.length>=50){say('This image already has 50 manual covers.');return}
     const x=Math.max(0,box.x-2),y=Math.max(0,box.y-2);
     row.manual.push({x,y,w:Math.min(c.width,box.x+box.w+2)-x,h:Math.min(c.height,box.y+box.h+2)-y});
     revealValues=false;showProposals();refresh();return
@@ -107,7 +121,7 @@ function drawRuleBox(i,box,c){
 }
 
 function needsCheck(row){
-  return !row.skip&&(row.manual?row.manual.length!==labelRule.expected:row.issues.length>0)
+  return !row.skip&&(row.manual?row.manual.length<labelRule.expected:row.issues.length>0)
 }
 function exportOmissions(){
   // A skip applies to every edit on that file, even if another tool was used.
@@ -121,16 +135,25 @@ function ruleEdits(){
   })))
 }
 
-async function runRule(){
+function restoreRulePreview(preview){
+  byLabel=true;anchorDraft=null;finishedRule=false;revealValues=false;
+  labelRule=preview.rule;customRule=preview.custom;ruleResults=preview.rows;
+  render();
+  // The only change to a batch that preserves history is appending files.
+  if(ruleResults.length<items.length)runRule(ruleResults);
+  ($('approve').disabled?$('labelMode'):$('approve')).focus({preventScroll:true});
+  say('Covers undone. Review the restored preview and apply it before exporting.')
+}
+async function runRule(retained=[]){
   if(!byLabel||!labelRule)return;
-  cancelJob();searching=true;finishedRule=false;revealValues=false;ruleResults=[];
+  cancelJob();searching=true;finishedRule=false;revealValues=false;ruleResults=retained;
   const current=labelRule;
   showProposals();refresh();
   let token;
   try{
     token=matcherJob(current.patch);
     const options=ruleSettings();
-    for(let i=0;i<items.length;i++){
+    for(let i=retained.length;i<items.length;i++){
       const c=$('board').children[i].querySelector('canvas');
       const found=await token.run(imageOf(c),options);
       if(token.stop)return;
@@ -139,7 +162,7 @@ async function runRule(){
     }
   }catch(e){
     if(token?.stop)return;
-    ruleResults=items.map(()=>({found:[],boxes:[],issues:['Search unavailable.']}));
+    ruleResults=items.map((_,i)=>ruleResults[i]||{found:[],boxes:[],issues:['Search unavailable.']});
     say(e.message)
   }
   cancelJob();searching=false;showProposals();refresh()
@@ -153,6 +176,12 @@ function showProposals(){
       const x=el('span','rulebox '+name);locate(x,box,d.firstChild);d.append(x)
     }
     if(anchorDraft?.idx===idx)rectangle(anchorDraft,'anchor');
+    if(d.closest('.viewer')&&row&&!finishedRule){
+      const undoBox=$('undoBox'),hint=$('enlargeHint');
+      if(undoBox)undoBox.disabled=!row.manual?.length;
+      if(hint)hint.textContent=row.skip?'Excluded from export. Choose Restore on the card before drawing.':
+        row.manual?plural(row.manual.length,'manual cover')+'. Draw again to add another cover or choose Done.':ruleInstructions()
+    }
     if(searching||finishedRule||!row||row.skip)continue;
     for(const m of row.found)rectangle(m,'anchor');
     for(const b of proposals(row))rectangle(b,revealValues?'outlined':'covered')
@@ -167,14 +196,18 @@ function showProposals(){
     }
     if(!row||searching)return;
     const problem=needsCheck(row),foot=el('div','rulefoot'),status=el('span','',
-      row.skip?'Excluded from export':row.manual?row.manual.length+' of '+labelRule.expected+' manual covers':problem?row.issues.join(' '):plural(row.boxes.length,'cover'));
+      row.skip?'Excluded from export':row.manual?plural(row.manual.length,'manual cover')+
+      (problem?' · need '+labelRule.expected:''):problem?row.issues.join(' '):plural(row.boxes.length,'cover'));
     card.classList.toggle('problem',problem);
-    const toggle=btn(row.skip||row.manual?'Restore':'Skip',()=>{
-      if(row.skip||row.manual){row.skip=false;row.manual=null}
-      else row.skip=true;
-      showProposals();refresh()
+    function updateCard(){
+      showProposals();refresh();card.querySelector('.rulefoot button')?.focus({preventScroll:true})
+    }
+    const toggle=btn(row.skip?'Restore':'Skip',()=>{
+      row.skip=!row.skip;updateCard()
     },'link');
-    foot.append(status,toggle);card.append(foot)
+    foot.append(status,toggle);
+    if(row.manual&&!row.skip)foot.append(btn('Reset boxes',()=>{row.manual=null;updateCard()},'link'));
+    card.append(foot)
   })
 }
 function refreshRule(){
@@ -204,13 +237,15 @@ function refreshRule(){
   $('approve').disabled=loading||!edits.length||!!attention;
   $('approve').textContent=attention?'Resolve '+plural(attention,'image'):'Review '+plural(edits.length,'cover');
   $('export').disabled=loading||searching||!exportableIds().length||rulePending();
+  $('labelExport').hidden=!finishedRule;
+  $('labelExport').disabled=$('export').disabled;
   $('ruleSummary').textContent=searching?'Searching '+ruleResults.length+' / '+items.length:
     finishedRule?'Covers applied':ready?plural(edits.length,'cover')+(attention?' · '+plural(attention,'warning'):' ready for review'):
     anchorDraft?'Now draw the cover':'Draw a box to start';
   $('ruleHint').textContent=searching?'Matching the label across your batch.':finishedRule?
-    'Review the edited images before saving. You can keep the rule for another batch.':!ready?
-    ruleInstructions():attention?'Draw the expected number of covers or skip the image. The first box replaces all proposals for that image.':
-    'Purple outlines mark labels. Draw on an image to replace its proposals with manual covers.';
+    'Review each image in Export before saving. Skipped images stay excluded.':!ready?
+    ruleInstructions():attention?'Draw at least '+plural(labelRule.expected,'cover')+' or skip the image. The first box replaces all automatic covers on that image.':
+    'Purple outlines mark labels. '+ruleInstructions();
 }
 function saveCurrentRule(){
   if(!labelRule)return;
@@ -239,7 +274,7 @@ function ruleReview(){
   const m=modal('Review proposed covers',true);
   const skipped=ruleResults.filter(r=>r.skip).length;
   m.append(el('p','','Compare the original with the proposed result. Check for exposed characters on both sides. '+
-    (skipped?plural(skipped,'image')+' excluded from export, including prior edits. Undo this rule to restore them.':'')));
+    (skipped?plural(skipped,'image')+' excluded from export, including prior edits. To include one again, undo the rule and choose Restore.':'')));
   const gallery=el('div','contact');
   for(let idx=0;idx<items.length;idx++){
     const boxes=edits.filter(h=>h.idx===idx);
@@ -265,9 +300,11 @@ function ruleReview(){
   m.append(gallery,line(btn('Back',closeModal),btn('Apply '+plural(edits.length,'cover'),()=>{
     closeModal();
     edits.omitted=ruleResults.map((row,i)=>row.skip?i:-1).filter(i=>i>=0);
-    edits.labelRule=labelRule;
+    // Transfer the reviewed rows to this history entry. Running the matcher
+    // again would drop hand-drawn corrections and per-image exclusions.
+    edits.rulePreview={rule:{...labelRule},custom:customRule,rows:ruleResults};
     historyStack.push(edits);finishedRule=true;ruleResults=[];revealValues=false;
-    render();say('Covers applied. Export to review the full images.')
+    render();$('labelExport').focus({preventScroll:true});say('Covers applied. Export to review the full images.')
   },'primary')))
 }
 $('labelMode').onclick=enterLabelMode;
@@ -276,14 +313,23 @@ $('newRule').onclick=restartRule;
 $('expected').onchange=()=>{
   const n=Number($('expected').value);
   if(!labelRule||searching)return;
-  if(!Number.isInteger(n)||n<1||n>50){$('expected').value=labelRule.expected;return}
-  labelRule.expected=n;customRule=true;runRule()
+  if(!Number.isInteger(n)||n<1||n>50){
+    $('expected').value=labelRule.expected;say('Enter a whole number from 1 to 50. Kept '+labelRule.expected+'.');return
+  }
+  // Expected count changes validation only. Preserve manual boxes and skips.
+  labelRule.expected=n;
+  for(const [i,row] of ruleResults.entries()){
+    const c=items[i].canvas;
+    Object.assign(row,projectRule(labelRule,row.found,c.width,c.height))
+  }
+  showProposals();refresh()
 };
 $('reveal').onclick=()=>{revealValues=!revealValues;refreshRule();showProposals()};
 $('saveRule').onclick=saveCurrentRule;
 $('importRule').onclick=()=>$('ruleFile').click();
 $('ruleFile').onchange=()=>{const f=$('ruleFile').files[0];$('ruleFile').value='';readRule(f)};
 $('approve').onclick=ruleReview;
+$('labelExport').onclick=()=>$('export').click();
 $('another').onclick=()=>{
   sampleSet=1-sampleSet;items=labelSamples(sampleSet);
   historyStack=[];finishedRule=false;revealValues=false;ruleResults=[];

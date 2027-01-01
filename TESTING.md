@@ -23,6 +23,19 @@ python test/video.py
 - **benchmark.py** generates 12 fictional screens in three layouts, including 8 PNGs and 4 JPEGs. Each of the 80 rows has a username, avatar and icon. Some images have no matches, and some contain close lookalikes. Each of three searches takes its crop from image one. Results exclude that seed. A hit requires the same file and a top left within two pixels of an unused target. Boxes have fixed dimensions. All unmatched detections count as extras.
 - **video.py** constructs a silent 640 × 360 VP8 WebM at four frames per second. A purple badge moves, disappears and returns, with a second copy present briefly. The test checks the downloaded timestamps and per-sample counts against known frames.
 
+## Regression tests in 0.2.2
+
+```sh
+python test/feedback.py
+python test/batch.py
+python test/samples.py
+```
+
+- **feedback.py** checks manual covers and skipped images through Apply, Undo and export. It opens the downloaded ZIPs and checks both the pixels and which fictional images made it into the archive.
+- **batch.py** checks mixed and unreadable imports, file names shown as text, retained edits and batch limits.
+- **samples.py** checks that switching tools and undoing edits preserve each sample session. It also exercises focus, warnings and reset.
+- **browser.py** now verifies that Undo restores an excluded match. **label.py** checks hand-drawn corrections and skips across tool changes and appended files.
+
 ## New tests in 0.2.0
 
 ```sh
